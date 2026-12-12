@@ -40,6 +40,25 @@ public class ConfigOptionsTests
     }
 
     [Fact]
+    public void DefaultLegacyConfig_GivesNoConditions()
+    {
+        var options = Bind("""{"config": {"UseWhiteListInsteadOfBlackList": false, "WhiteList": ["jpg"], "BlackList": []}}""");
+
+        Assert.Empty(options.GetFilterConditions());
+    }
+
+    [Fact]
+    public void EmptyLegacyWhiteList_IsKeptBecauseItHidesEverything()
+    {
+        var options = Bind("""{"config": {"UseWhiteListInsteadOfBlackList": true, "WhiteList": []}}""");
+
+        AssertSameConditions(
+            [new FilterCondition { Field = FilterField.Extension, Operator = FilterOperator.MatchesAny, Values = [] }],
+            options.GetFilterConditions());
+        Assert.False(new FileFilter(options.GetFilterConditions()).IsAllowed("a.jpg"));
+    }
+
+    [Fact]
     public void Conditions_TakePrecedenceOverLegacyLists()
     {
         var options = Bind("""

@@ -17,7 +17,7 @@ public class FileFilterTests
     }
 
     private static FileFilter Legacy(bool useWhiteList, string[] whiteList, string[] blackList) =>
-        new([FileFilter.FromExtensionList(useWhiteList, whiteList, blackList)]);
+        new(FileFilter.FromExtensionLists(useWhiteList, whiteList, blackList));
 
     [Theory]
     [InlineData("a.jpg")]

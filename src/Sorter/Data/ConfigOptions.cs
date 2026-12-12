@@ -25,6 +25,6 @@ namespace Sorter.Data
             FilterConditions is { Length: > 0 } conditions
                 // null entries are possible in hand-edited config.json
                 ? conditions.Where(condition => condition is not null).ToArray()
-                : [FileFilter.FromExtensionList(UseWhiteListInsteadOfBlackList, WhiteList ?? [], BlackList ?? [])];
+                : FileFilter.FromExtensionLists(UseWhiteListInsteadOfBlackList, WhiteList ?? [], BlackList ?? []);
     }
 }

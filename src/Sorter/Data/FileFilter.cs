@@ -20,13 +20,21 @@ public class FileFilter
     /// <summary>File extensions are compared without the dot, so ".jpg" typed by the user means "jpg".</summary>
     public static string NormalizeExtension(string? extension) => (extension ?? string.Empty).Trim().TrimStart('.');
 
-    /// <summary>Single condition equivalent to the old extension white/black list settings.</summary>
-    public static FilterCondition FromExtensionList(bool useWhiteList, IEnumerable<string> whiteList, IEnumerable<string> blackList) => new()
+    /// <summary>
+    /// Conditions equivalent to the old extension white/black list settings. An empty black list gives no conditions,
+    /// so the default old config shows up as an empty filter, not as a condition without values.
+    /// </summary>
+    public static FilterCondition[] FromExtensionLists(bool useWhiteList, IEnumerable<string> whiteList, IEnumerable<string> blackList)
     {
-        Field = FilterField.Extension,
-        Operator = useWhiteList ? FilterOperator.MatchesAny : FilterOperator.MatchesNone,
-        Values = (useWhiteList ? whiteList : blackList).ToArray()
-    };
+        string[] values = (useWhiteList ? whiteList : blackList).ToArray();
+        if (!useWhiteList && values.Length == 0) return [];
+        return [new FilterCondition
+        {
+            Field = FilterField.Extension,
+            Operator = useWhiteList ? FilterOperator.MatchesAny : FilterOperator.MatchesNone,
+            Values = values
+        }];
+    }
 
     /// <param name="fileName">File name with extension, without the directory.</param>
     public bool IsAllowed(string fileName)

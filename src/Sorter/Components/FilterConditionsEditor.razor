@@ -1,17 +1,5 @@
 @using Sorter.Data;
 
-<p class="text-body-secondary small mb-2">
-    Values are patterns: <code>*</code> matches any characters, <code>?</code> one character, case is ignored.
-    The name includes the extension, <code>.</code> as an extension means files without one.
-    Enter or comma adds a value, Backspace removes the last one.
-    AND is evaluated before OR, so each box below is one group and a file is listed when all conditions in at least one group are met.
-</p>
-
-@if (Rows.Count == 0)
-{
-    <p class="mb-2">No conditions, all files are listed.</p>
-}
-
 @for (int groupStart = 0; groupStart < Rows.Count; groupStart = NextGroupStart(groupStart))
 {
     int start = groupStart;
@@ -68,11 +56,46 @@
     </div>
 }
 
-<button class="btn btn-dark btn-sm mt-2" @onclick="AddRow" data-prevent-keydown>Add condition</button>
+<div class="position-relative d-flex flex-wrap align-items-center gap-2 @(Rows.Count > 0 ? "mt-2" : "pt-1")">
+    @if (Rows.Count == 0)
+    {
+        <span class="text-body-secondary">All files are listed.</span>
+    }
+    <button class="btn btn-outline-secondary btn-sm" @onclick="AddRow" data-prevent-keydown><i class="bi bi-plus-lg" aria-hidden="true"></i> Add condition</button>
+    <button type="button" class="btn btn-link btn-sm p-0 text-body-secondary" @onclick="() => _helpVisible = !_helpVisible"
+            aria-label="How the filter works" aria-expanded="@(_helpVisible ? "true" : "false")" data-prevent-keydown>
+        <i class="bi bi-question-circle fs-5" aria-hidden="true"></i>
+    </button>
+    @if (_helpVisible)
+    {
+        <div class="filter-help card shadow" role="dialog" aria-label="How the filter works">
+            <div class="card-header d-flex align-items-center py-1">
+                <strong>How the filter works</strong>
+                <button type="button" class="btn-close ms-auto" @onclick="() => _helpVisible = false" aria-label="Close help" data-prevent-keydown></button>
+            </div>
+            <div class="card-body small">
+                <p>The filter is optional. Without conditions all files from the source are listed, conditions narrow the list down.</p>
+                <ul class="ps-3">
+                    <li><code>*</code> matches any characters, <code>?</code> one character, case is ignored.</li>
+                    <li>The name includes the extension, e.g. <code>*test*</code> or <code>IMG_*.jpg</code>.</li>
+                    <li>The extension <code>.</code> means files without an extension.</li>
+                    <li>Enter or comma adds a value, Backspace removes the last one.</li>
+                    <li>AND is evaluated before OR. Each box is one group and a file is listed when all conditions in at least one group are met.</li>
+                </ul>
+                <p class="mb-0">
+                    Example: <em>Extension is none of txt</em> OR <em>Name matches any of README*</em>
+                    lists everything except text files, but keeps the README files.
+                </p>
+            </div>
+        </div>
+    }
+</div>
 
 @code {
     /// <summary>Edited in place, the owner reads it back with <see cref="Row.ToCondition"/>.</summary>
     [Parameter, EditorRequired] public List<Row> Rows { get; set; } = [];
+
+    private bool _helpVisible;
 
     public class Row
     {
