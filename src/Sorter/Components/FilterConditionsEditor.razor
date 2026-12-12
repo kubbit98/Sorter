@@ -2,8 +2,9 @@
 
 <p class="text-body-secondary small mb-2">
     Values are patterns: <code>*</code> matches any characters, <code>?</code> one character, case is ignored.
-    The name includes the extension. AND is evaluated before OR, so each box below is one group
-    and a file is listed when all conditions in at least one group are met.
+    The name includes the extension, <code>.</code> as an extension means files without one.
+    Enter or comma adds a value, Backspace removes the last one.
+    AND is evaluated before OR, so each box below is one group and a file is listed when all conditions in at least one group are met.
 </p>
 
 @if (Rows.Count == 0)
@@ -43,17 +44,21 @@
                     <option value="@FilterOperator.MatchesAny">@(row.Field == FilterField.Extension ? "is one of" : "matches any of")</option>
                     <option value="@FilterOperator.MatchesNone">@(row.Field == FilterField.Extension ? "is none of" : "matches none of")</option>
                 </select>
-                @foreach (string value in row.Values)
-                {
-                    <span class="border rounded px-2 py-1">
-                        @(value.Length == 0 ? "No extension" : value)
-                        <button class="btn btn-outline-secondary btn-sm py-0 ms-1" @onclick="() => row.Values.Remove(value)" aria-label="Remove value" data-prevent-keydown>X</button>
-                    </span>
-                }
-                <input class="form-control form-control-sm w-auto" placeholder="@(row.Field == FilterField.Extension ? "e.g. jpg" : "e.g. *test*")"
-                       aria-label="New value" @bind="row.NewValue" @bind:event="oninput" @onkeydown="e => AddValueOnEnter(e, row)" data-prevent-keydown />
-                <button class="btn btn-dark btn-sm" @onclick="() => AddValue(row)" data-prevent-keydown>Add</button>
-                <div class="ms-auto btn-group btn-group-sm">
+                @* a label, so clicking anywhere in the box focuses the input *@
+                <label class="tag-input form-control form-control-sm d-flex flex-wrap align-items-center gap-1">
+                    @foreach (string value in row.Values)
+                    {
+                        <span class="badge text-bg-secondary d-inline-flex align-items-center fw-normal">
+                            @(value.Length == 0 ? "no extension" : value)
+                            <button type="button" class="btn-close ms-1" @onclick="() => row.Values.Remove(value)" aria-label="Remove @value" data-prevent-keydown></button>
+                        </span>
+                    }
+                    <input class="flex-grow-1 border-0 bg-transparent" aria-label="New value"
+                           placeholder="@(row.Values.Count > 0 ? "" : row.Field == FilterField.Extension ? "e.g. jpg, png" : "e.g. *test*")"
+                           value="@row.NewValue" @oninput="e => OnValueInput(e, row)" @onkeydown="e => OnValueKeyDown(e, row)"
+                           @onfocusout="() => CommitValue(row)" data-prevent-keydown />
+                </label>
+                <div class="btn-group btn-group-sm">
                     <button class="btn btn-outline-secondary" @onclick="() => Move(index, -1)" disabled="@(index == 0)" aria-label="Move up" data-prevent-keydown><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
                     <button class="btn btn-outline-secondary" @onclick="() => Move(index, 1)" disabled="@(index == Rows.Count - 1)" aria-label="Move down" data-prevent-keydown><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
                     <button class="btn btn-outline-danger" @onclick="() => Rows.RemoveAt(index)" aria-label="Remove condition" data-prevent-keydown><i class="bi bi-trash" aria-hidden="true"></i></button>
@@ -111,17 +116,31 @@
         (Rows[index], Rows[target]) = (Rows[target], Rows[index]);
     }
 
-    private void AddValueOnEnter(KeyboardEventArgs e, Row row)
+    private static void OnValueInput(ChangeEventArgs e, Row row)
     {
-        if (e.Key == "Enter") AddValue(row);
+        // a comma typed or pasted ends a value, the text after the last one stays in the input
+        string[] parts = (e.Value?.ToString() ?? string.Empty).Split(',');
+        foreach (string part in parts[..^1]) AddValue(row, part);
+        row.NewValue = parts[^1];
     }
 
-    private static void AddValue(Row row)
+    private static void OnValueKeyDown(KeyboardEventArgs e, Row row)
     {
-        string value = row.Field == FilterField.Extension ? FileFilter.NormalizeExtension(row.NewValue) : row.NewValue.Trim();
-        // an empty extension means "no extension", an empty name pattern would never match
-        if (row.Field == FilterField.Name && value.Length == 0) return;
-        if (!row.Values.Contains(value, StringComparer.OrdinalIgnoreCase)) row.Values.Add(value);
+        if (e.Key == "Enter") CommitValue(row);
+        else if (e.Key == "Backspace" && row.NewValue.Length == 0 && row.Values.Count > 0) row.Values.RemoveAt(row.Values.Count - 1);
+    }
+
+    private static void CommitValue(Row row)
+    {
+        AddValue(row, row.NewValue);
         row.NewValue = string.Empty;
+    }
+
+    private static void AddValue(Row row, string input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return;
+        // "." becomes an empty extension, which matches files without one
+        string value = row.Field == FilterField.Extension ? FileFilter.NormalizeExtension(input) : input.Trim();
+        if (!row.Values.Contains(value, StringComparer.OrdinalIgnoreCase)) row.Values.Add(value);
     }
 }

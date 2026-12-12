@@ -1,0 +1,21 @@
+.tag-input {
+    flex: 1 1 16rem;
+    min-width: 0;
+    cursor: text;
+}
+
+    /* the inner input has no border, so the box shows the focus like a regular form-control */
+    .tag-input:focus-within {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+
+    .tag-input input {
+        min-width: 6rem;
+        outline: none;
+        color: inherit;
+    }
+
+    .tag-input .btn-close {
+        font-size: 0.5rem;
+    }
