@@ -70,7 +70,7 @@
                     <div class="row mb-3">
                         <label for="exclude-dirs-sour" class="col-sm-2 col-form-label">Directories in source to exclude:<br /><small class="text-body-secondary">optional</small></label>
                         <div class="col-sm-10">
-                            <div class="row row-cols-auto">
+                            <div class="row row-cols-auto align-items-center">
                                 @foreach (var item in _excludeSourceList)
                                 {
                                     <div class="col">
@@ -82,7 +82,7 @@
                                     <input class="form-control" id="exclude-dirs-sour" placeholder="Full path to folder to exclude" @bind="_newExcludeSource" data-prevent-keydown />
                                 </div>
                                 <div class="col">
-                                    <button class="btn btn-dark btn-sm" @onclick="AddExcludeSource" data-prevent-keydown>Add</button>
+                                    <button class="btn btn-outline-secondary btn-sm" @onclick="AddExcludeSource" data-prevent-keydown><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</button>
                                 </div>
                             </div>
                         </div>
@@ -123,7 +123,7 @@
                     <div class="row mb-3">
                         <label for="exclude-dirs-dest" class="col-sm-2 col-form-label">Directories in destination to exclude:<br /><small class="text-body-secondary">optional</small></label>
                         <div class="col-sm-10">
-                            <div class="row row-cols-auto">
+                            <div class="row row-cols-auto align-items-center">
                                 @foreach (var item in _excludeDestinationList)
                                 {
                                     <div class="col">
@@ -135,7 +135,7 @@
                                     <input class="form-control" id="exclude-dirs-dest" placeholder="Full path to folder to exclude" @bind="_newExcludeDestination" data-prevent-keydown />
                                 </div>
                                 <div class="col">
-                                    <button class="btn btn-dark btn-sm" @onclick="AddExcludeDestination" data-prevent-keydown>Add</button>
+                                    <button class="btn btn-outline-secondary btn-sm" @onclick="AddExcludeDestination" data-prevent-keydown><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</button>
                                 </div>
                             </div>
                         </div>
