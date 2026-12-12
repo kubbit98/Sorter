@@ -394,6 +394,29 @@ public class FileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetProgress_CountsFoundAndHandedOutFiles()
+    {
+        for (int i = 0; i < 3; i++) CreateSourceFile($"{i}.txt");
+        var service = CreateService();
+
+        Assert.Equal(new FileProgress(0, 0), service.GetProgress());
+        Assert.True(await service.InitializeFiles(false));
+        Assert.Equal(new FileProgress(3, 0), service.GetProgress());
+
+        service.GetNextIndex("a");
+        service.GetNextIndex("b");
+        Assert.Equal(new FileProgress(3, 2), service.GetProgress());
+        Assert.Equal(1, service.GetProgress().Left);
+
+        service.GetNextIndex("a");
+        Assert.Null(service.GetNextIndex("a"));
+        Assert.Equal(new FileProgress(3, 3), service.GetProgress());
+
+        Assert.True(await service.InitializeFiles(true));
+        Assert.Equal(new FileProgress(3, 0), service.GetProgress());
+    }
+
+    [Fact]
     public async Task ScanningAgain_ResetsTheFilesTakenBySessions()
     {
         CreateSourceFile("a.txt");

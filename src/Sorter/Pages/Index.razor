@@ -104,6 +104,12 @@
                             }
                         }
                     </p>
+                    @if (null != _currentFile)
+                    {
+                        <p class="small text-body-secondary mb-0" title="Position of this file among all found files, and how many files no session has shown yet">
+                            @(_currentFile.FIndex + 1) / @_progress.Total · @_progress.Left left
+                        </p>
+                    }
                     @if (_otherSessions.Count > 0)
                     {
                         <p class="small text-body-secondary mb-0">
@@ -264,6 +270,7 @@
     private const string s_storageSessionId = "SessionId";
     private string _sessionId = Guid.NewGuid().ToString("N");
     private OtherSessions _otherSessions;
+    private FileProgress _progress;
     private bool _disposed;
     private string _storagePrefix = string.Empty;
 
@@ -318,7 +325,7 @@
             await _PSSReadOrCreateSessionId();
             FileService.Sessions.Changed += OnSessionsChanged;
             FileService.Sessions.Attach(_sessionId);
-            _otherSessions = FileService.Sessions.GetOtherSessions(_sessionId);
+            RefreshSessionInfo();
             _storagePrefix = await FileService.GetStoragePrefix();
             await _PSSReadStatus();
             switch (_status)
@@ -360,9 +367,15 @@
         _ = InvokeAsync(() =>
         {
             if (_disposed) return;
-            _otherSessions = FileService.Sessions.GetOtherSessions(_sessionId);
+            RefreshSessionInfo();
             StateHasChanged();
         });
+    }
+    // the registry reports every file taken and every new scan, so the progress is refreshed with it
+    private void RefreshSessionInfo()
+    {
+        _otherSessions = FileService.Sessions.GetOtherSessions(_sessionId);
+        _progress = FileService.GetProgress();
     }
     public void Dispose()
     {
