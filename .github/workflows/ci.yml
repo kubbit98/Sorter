@@ -28,6 +28,5 @@ jobs:
       - name: Build
         run: dotnet build Sorter.sln -c Release --no-restore
 
-      # no-op until a test project is added to the solution
       - name: Test
         run: dotnet test Sorter.sln -c Release --no-build

@@ -22,14 +22,14 @@ public class FileServiceTests : IDisposable
 
     public void Dispose() => _root.Dispose();
 
-    private FileService CreateService(Action<ConfigOptions>? configure = null, bool useThumbnails = false)
+    private FileService CreateService(Action<ConfigOptions>? configure = null)
     {
         var options = new ConfigOptions { Source = _source, Destination = _destination };
         configure?.Invoke(options);
         var optionsMonitor = new TestOptionsMonitor<ConfigOptions>(options);
         var keyBindsMonitor = new TestOptionsMonitor<KeyBindsOptions>(new KeyBindsOptions());
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["UseThumbnails"] = useThumbnails.ToString(), ["Password"] = "" })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Password"] = "" })
             .Build();
         var configOptionsService = new ConfigOptionsService(
             new DestinationDFP(_destination, NullLogger.Instance),
@@ -41,9 +41,9 @@ public class FileServiceTests : IDisposable
             _logger, new ThumbnailScheduler(_thumbnailGenerator, NullLogger<ThumbnailScheduler>.Instance), new FileScanner(NullLogger<FileScanner>.Instance), new FileOperations(NullLogger<FileOperations>.Instance));
     }
 
-    private async Task<FileService> CreateInitializedServiceAsync(Action<ConfigOptions>? configure = null, bool useThumbnails = false)
+    private async Task<FileService> CreateInitializedServiceAsync(Action<ConfigOptions>? configure = null)
     {
-        var service = CreateService(configure, useThumbnails);
+        var service = CreateService(configure);
         Assert.True(await service.InitializeFiles(false));
         return service;
     }
@@ -323,7 +323,7 @@ public class FileServiceTests : IDisposable
         for (int i = 0; i < 8; i++) CreateSourceFile($"{i}.jpg");
         _thumbnailGenerator.Result = new ThumbnailResult(Path.Combine(_root.Path, "thumb.jpg"), null);
 
-        var service = await CreateInitializedServiceAsync(useThumbnails: true);
+        var service = await CreateInitializedServiceAsync();
 
         Assert.Equal("/tmp/thumb.jpg", service.GetFileAtIndex(0)!.ThumbnailPath);
         await WaitUntil(() => _thumbnailGenerator.Calls == ThumbnailScheduler.FilesAhead);
@@ -334,25 +334,13 @@ public class FileServiceTests : IDisposable
     public async Task GetNextIndex_SchedulesFilesAheadOfTheUser()
     {
         for (int i = 0; i < 8; i++) CreateSourceFile($"{i}.jpg");
-        var service = await CreateInitializedServiceAsync(useThumbnails: true);
+        var service = await CreateInitializedServiceAsync();
 
         for (int i = 0; i < 4; i++) service.GetNextIndex();
 
         // the 4th file is index 3, files 3..7 are scheduled, all 8 in total
         await WaitUntil(() => _thumbnailGenerator.Calls == 8);
         Assert.Equal(8, _thumbnailGenerator.Calls);
-    }
-
-    [Fact]
-    public async Task WithoutThumbnails_GeneratorIsNeverCalled()
-    {
-        CreateSourceFile("a.jpg");
-        var service = await CreateInitializedServiceAsync();
-
-        service.GetNextIndex();
-
-        await Task.Delay(100);
-        Assert.Equal(0, _thumbnailGenerator.Calls);
     }
 
     private static async Task WaitUntil(Func<bool> condition)

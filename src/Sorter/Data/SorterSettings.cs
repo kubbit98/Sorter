@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Sorter.Data;
 
 /// <summary>
-/// Settings of one loaded session, taken from config.json (ConfigOptions) and appsettings.json.
+/// Settings of one loaded session, taken from config.json (ConfigOptions).
 /// All paths are absolute.
 /// </summary>
 public sealed class SorterSettings
@@ -13,25 +13,23 @@ public sealed class SorterSettings
     public IReadOnlyList<string> ExcludedSourceDirectories { get; }
     public IReadOnlyList<string> ExcludedDestinationDirectories { get; }
     public FileFilter Filter { get; }
-    public bool UseThumbnails { get; }
 
-    public static SorterSettings Empty { get; } = new(string.Empty, string.Empty, [], [], FileFilter.AllowAll, false);
+    public static SorterSettings Empty { get; } = new(string.Empty, string.Empty, [], [], FileFilter.AllowAll);
 
     private SorterSettings(string source, string destination, IReadOnlyList<string> excludedSourceDirectories,
-        IReadOnlyList<string> excludedDestinationDirectories, FileFilter filter, bool useThumbnails)
+        IReadOnlyList<string> excludedDestinationDirectories, FileFilter filter)
     {
         Source = source;
         Destination = destination;
         ExcludedSourceDirectories = excludedSourceDirectories;
         ExcludedDestinationDirectories = excludedDestinationDirectories;
         Filter = filter;
-        UseThumbnails = useThumbnails;
     }
 
     /// <summary>
     /// Fails when the source or destination is empty, invalid or doesn't exist.
     /// </summary>
-    public static bool TryCreate(ConfigOptions options, IConfiguration configuration, [NotNullWhen(true)] out SorterSettings? settings)
+    public static bool TryCreate(ConfigOptions options, [NotNullWhen(true)] out SorterSettings? settings)
     {
         settings = null;
         if (!TryGetExistingDirectory(options.Source, out string source)) return false;
@@ -43,8 +41,7 @@ public sealed class SorterSettings
             ToFullPaths(options.ExcludeDirsSource),
             ToFullPaths(options.ExcludeDirsDestination),
             // lists can be null when config.json contains e.g. "WhiteList": null
-            new FileFilter(options.UseWhiteListInsteadOfBlackList, options.WhiteList ?? [], options.BlackList ?? []),
-            configuration.GetValue<bool>("UseThumbnails"));
+            new FileFilter(options.UseWhiteListInsteadOfBlackList, options.WhiteList ?? [], options.BlackList ?? []));
         return true;
     }
 
