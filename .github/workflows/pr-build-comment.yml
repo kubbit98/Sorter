@@ -1,0 +1,67 @@
+name: PR build comment
+
+# Comments download links to the packages built by pr-build.yml. Runs from the default branch
+# with a write token, so it must not run anything from the pull request - it only reads the run's
+# artifact list and a pull request number, which is checked against the run.
+on:
+  workflow_run:
+    workflows: [PR build]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-number
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Comment download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr=$(head -c 20 pr-number | tr -d '[:space:]')
+          if ! [[ "$pr" =~ ^[0-9]+$ ]]; then
+            echo "Invalid pull request number"
+            exit 1
+          fi
+          # the number comes from a possibly untrusted run, so only accept the pull request the run was built for
+          if [ "$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)" != "$HEAD_SHA" ]; then
+            echo "Pull request $pr has moved on from $HEAD_SHA, skipping"
+            exit 0
+          fi
+
+          links=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq \
+            ".artifacts[] | select(.name | test(\"^sorter-[A-Za-z0-9._-]+$\")) | \"- [\(.name)](https://github.com/$REPO/actions/runs/$RUN_ID/artifacts/\(.id))\"")
+          if [ -z "$links" ]; then
+            echo "No packages found in run $RUN_ID"
+            exit 1
+          fi
+
+          marker='<!-- pr-build -->'
+          body="$marker
+          ### Test build
+
+          Packages built from ${HEAD_SHA:0:7} merged with the base branch:
+
+          $links
+
+          Downloading requires being signed in to GitHub, the packages are removed after 30 days. The Linux package is a tar.gz inside the zip. [Build log](https://github.com/$REPO/actions/runs/$RUN_ID)"
+
+          existing=$(gh api --paginate "repos/$REPO/issues/$pr/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" > /dev/null
+          else
+            gh api "repos/$REPO/issues/$pr/comments" -f body="$body" > /dev/null
+          fi
