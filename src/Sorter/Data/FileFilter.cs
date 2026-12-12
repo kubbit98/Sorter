@@ -1,32 +1,51 @@
 namespace Sorter.Data;
 
 /// <summary>
-/// Decides by extension (without the dot, any case) which source files are listed.
+/// Decides which source files are listed. AND binds tighter than OR, so "A and B or C" means "(A and B) or C".
+/// No conditions means everything is listed.
 /// </summary>
 public class FileFilter
 {
     private static readonly string[] s_alwaysExcluded = ["ds_store"];
 
-    private readonly bool _useWhiteList;
-    private readonly HashSet<string> _whiteList;
-    private readonly HashSet<string> _blackList;
+    private readonly IReadOnlyList<FilterCondition> _conditions;
 
-    public static FileFilter AllowAll { get; } = new(false, [], []);
+    public static FileFilter AllowAll { get; } = new([]);
 
-    public FileFilter(bool useWhiteList, IEnumerable<string> whiteList, IEnumerable<string> blackList)
+    public FileFilter(IEnumerable<FilterCondition> conditions)
     {
-        _useWhiteList = useWhiteList;
-        // entries saved before normalization was added may still contain a leading dot
-        _whiteList = new HashSet<string>(whiteList.Select(NormalizeExtension), StringComparer.OrdinalIgnoreCase);
-        _blackList = new HashSet<string>(blackList.Select(NormalizeExtension), StringComparer.OrdinalIgnoreCase);
+        _conditions = conditions.ToList();
     }
 
     /// <summary>File extensions are compared without the dot, so ".jpg" typed by the user means "jpg".</summary>
     public static string NormalizeExtension(string? extension) => (extension ?? string.Empty).Trim().TrimStart('.');
 
-    public bool IsAllowed(string extension)
+    /// <summary>Single condition equivalent to the old extension white/black list settings.</summary>
+    public static FilterCondition FromExtensionList(bool useWhiteList, IEnumerable<string> whiteList, IEnumerable<string> blackList) => new()
     {
+        Field = FilterField.Extension,
+        Operator = useWhiteList ? FilterOperator.MatchesAny : FilterOperator.MatchesNone,
+        Values = (useWhiteList ? whiteList : blackList).ToArray()
+    };
+
+    /// <param name="fileName">File name with extension, without the directory.</param>
+    public bool IsAllowed(string fileName)
+    {
+        string extension = Path.GetExtension(fileName).TrimStart('.');
         if (s_alwaysExcluded.Contains(extension, StringComparer.OrdinalIgnoreCase)) return false;
-        return _useWhiteList ? _whiteList.Contains(extension) : !_blackList.Contains(extension);
+        if (_conditions.Count == 0) return true;
+
+        bool groupMet = true;
+        for (int i = 0; i < _conditions.Count; i++)
+        {
+            FilterCondition condition = _conditions[i];
+            if (i > 0 && condition.Join == FilterJoin.Or)
+            {
+                if (groupMet) return true;
+                groupMet = true;
+            }
+            groupMet = groupMet && condition.IsMetBy(fileName, extension);
+        }
+        return groupMet;
     }
 }

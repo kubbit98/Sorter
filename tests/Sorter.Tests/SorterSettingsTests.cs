@@ -70,7 +70,7 @@ public class SorterSettingsTests : IDisposable
         Assert.True(SorterSettings.TryCreate(options, out var settings));
         Assert.Empty(settings.ExcludedSourceDirectories);
         Assert.Empty(settings.ExcludedDestinationDirectories);
-        Assert.True(settings.Filter.IsAllowed("jpg"));
+        Assert.True(settings.Filter.IsAllowed("a.jpg"));
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public class SorterSettingsTests : IDisposable
         options.WhiteList = ["txt"];
 
         Assert.True(SorterSettings.TryCreate(options, out var settings));
-        Assert.True(settings.Filter.IsAllowed("txt"));
-        Assert.False(settings.Filter.IsAllowed("jpg"));
+        Assert.True(settings.Filter.IsAllowed("a.txt"));
+        Assert.False(settings.Filter.IsAllowed("a.jpg"));
     }
 
     [Fact]
