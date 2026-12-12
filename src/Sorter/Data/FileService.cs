@@ -2,6 +2,12 @@
 
 namespace Sorter.Data
 {
+    /// <summary>Files found by the last scan and how many of them were already handed out to sessions.</summary>
+    public readonly record struct FileProgress(int Total, int Taken)
+    {
+        public int Left => Total - Taken;
+    }
+
     /// <summary>
     /// Session state shared by all browser sessions (the service is a singleton). All fields below
     /// _stateLock are read and written only under it; slow disk work runs outside the lock, so one
@@ -35,6 +41,8 @@ namespace Sorter.Data
         private SorterSettings settings = SorterSettings.Empty;
         private MediaUrlBuilder urlBuilder = MediaUrlBuilder.Empty;
         private bool initialized;
+
+        public SessionRegistry Sessions { get; } = new();
 
         public FileService(IConfiguration configuration, IOptionsMonitor<ConfigOptions> options, IOptionsMonitor<KeyBindsOptions> keyOptions, ConfigOptionsService configOptionsService, ILogger<FileService> logger, ThumbnailScheduler thumbnailScheduler, FileScanner fileScanner, FileOperations fileOperations)
         {
@@ -74,6 +82,7 @@ namespace Sorter.Data
                     indexOfLastProcessingFile = -1;
                     AssignKeyBinds();
                 }
+                Sessions.ResetTakenFiles();
 
                 _thumbnailScheduler.Reset();
                 if (newFiles.Count > 0)
@@ -111,10 +120,14 @@ namespace Sorter.Data
         {
             lock (_stateLock) return Task.FromResult(folders.ToArray());
         }
+        public FileProgress GetProgress()
+        {
+            lock (_stateLock) return new FileProgress(files.Count, indexOfLastProcessingFile + 1);
+        }
         /// <summary>
         /// Hands out the next file not yet shown in any session, so sessions split the files between them.
         /// </summary>
-        public int? GetNextIndex()
+        public int? GetNextIndex(string sessionId)
         {
             int index;
             IReadOnlyList<File> currentFiles;
@@ -124,6 +137,7 @@ namespace Sorter.Data
                 index = ++indexOfLastProcessingFile;
                 currentFiles = files;
             }
+            Sessions.RecordTakenFile(sessionId);
             _thumbnailScheduler.ScheduleAhead(currentFiles, index);
             return index;
         }

@@ -8,6 +8,7 @@
 @inject IHostApplicationLifetime AppLifetime
 @inject IToastService toastService
 @inject ProtectedSessionStorage ProtectedSessionStore
+@implements IDisposable
 
 <PageTitle>sorter app</PageTitle>
 
@@ -103,6 +104,18 @@
                             }
                         }
                     </p>
+                    @if (null != _currentFile)
+                    {
+                        <p class="small text-body-secondary mb-0" title="Position of this file among all found files, and how many files no session has shown yet">
+                            @(_currentFile.FIndex + 1) / @_progress.Total · @(_progress.Left + ReservedFiles) left
+                        </p>
+                    }
+                    @if (_otherSessions.Count > 0)
+                    {
+                        <p class="small text-body-secondary mb-0">
+                            @(_otherSessions.Count == 1 ? "1 other session" : $"{_otherSessions.Count} other sessions") · @_otherSessions.TakenFiles @(_otherSessions.TakenFiles == 1 ? "file" : "files") there
+                        </p>
+                    }
                 </div>
                 @*password*@
                 @if (!_password!.Equals(string.Empty))
@@ -253,6 +266,13 @@
     private const string s_storageMyMediaList = "_MyMediaIndexes";
     private const string s_storageMyMediaCurrentIndex = "_MyMediaCurrentIndex";
     private const string s_storageStatus = "_Status";
+    private const string s_storageMyMediaFurthestIndex = "_MyMediaFurthestIndex";
+    // not prefixed, the session stays the same when the files are scanned again
+    private const string s_storageSessionId = "SessionId";
+    private string _sessionId = Guid.NewGuid().ToString("N");
+    private OtherSessions _otherSessions;
+    private FileProgress _progress;
+    private bool _disposed;
     private string _storagePrefix = string.Empty;
 
     private const bool SHOW_DEBUG_INFO = false;
@@ -263,6 +283,9 @@
 
     private List<Tuple<int, string>>? _myMediaIndexes;
     private int _myMediaCurrentIndex;
+    private int _myFurthestIndex;
+    // the next file is taken ahead of time, for the user it's still left until they reach it
+    private int ReservedFiles => _myMediaIndexes == null ? 0 : Math.Max(0, _myMediaIndexes.Count - 1 - _myFurthestIndex);
     private File? _currentFile;
     private File? _previousFile;
     private File? _nextFile;
@@ -302,6 +325,11 @@
     {
         if (firstRender)
         {
+            // before the status is read, so no file is taken under a temporary id
+            await _PSSReadOrCreateSessionId();
+            FileService.Sessions.Changed += OnSessionsChanged;
+            FileService.Sessions.Attach(_sessionId);
+            RefreshSessionInfo();
             _storagePrefix = await FileService.GetStoragePrefix();
             await _PSSReadStatus();
             switch (_status)
@@ -337,6 +365,29 @@
         }
         if (firstRender) StateHasChanged();
     }
+    private void OnSessionsChanged()
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            RefreshSessionInfo();
+            StateHasChanged();
+        });
+    }
+    // the registry reports every file taken and every new scan, so the progress is refreshed with it
+    private void RefreshSessionInfo()
+    {
+        _otherSessions = FileService.Sessions.GetOtherSessions(_sessionId);
+        _progress = FileService.GetProgress();
+    }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        FileService.Sessions.Changed -= OnSessionsChanged;
+        FileService.Sessions.Detach(_sessionId);
+    }
     private async Task LoadSession()
     {
         _folders = await FileService.GetFoldersAsync();
@@ -350,7 +401,7 @@
             toastService.ShowError("Cannot initialize service. The destination or/and source path is invalid. Visit the configuration page");
             return;
         }
-        int? index = FileService.GetNextIndex();
+        int? index = FileService.GetNextIndex(_sessionId);
         if (index.HasValue)
         {
             _myMediaIndexes = new List<Tuple<int, string>>();
@@ -359,14 +410,14 @@
             if (_currentFile == null) return;
             _newFileName = _currentFile.Name;
             _myMediaIndexes.Add(new Tuple<int, string>(_currentFile.FIndex!.Value, _currentFile.Name));
-            int? nextIndex = FileService.GetNextIndex();
+            int? nextIndex = FileService.GetNextIndex(_sessionId);
             if (nextIndex.HasValue)
             {
                 _nextFile = await GetFileFromFileService(nextIndex.Value);
                 if (_nextFile == null) return;
                 _myMediaIndexes.Add(new Tuple<int, string>(_nextFile.FIndex!.Value, _nextFile.Name));
             }
-            _myMediaCurrentIndex = 0;
+            _myMediaCurrentIndex = _myFurthestIndex = 0;
             _status = Status.Initialized;
             await _PSSWriteMyMediaIndexes();
             await _PSSWriteMyMediaCurrentIndex();
@@ -376,7 +427,7 @@
         else
         {
             _myMediaIndexes = null;
-            _myMediaCurrentIndex = -1;
+            _myMediaCurrentIndex = _myFurthestIndex = -1;
             _status = Status.Empty;
             await _PSSWriteStatus();
             StateHasChanged();
@@ -415,7 +466,7 @@
             }
             else
             {
-                int? index = FileService.GetNextIndex();
+                int? index = FileService.GetNextIndex(_sessionId);
                 if (index.HasValue)
                 {
                     _nextFile = await GetFileFromFileService(index.Value);
@@ -672,7 +723,7 @@
     {
         toastService.ShowWarning(warning);
         _myMediaIndexes = null;
-        _myMediaCurrentIndex = -1;
+        _myMediaCurrentIndex = _myFurthestIndex = -1;
         _previousFile = _currentFile = _nextFile = null;
         _status = Status.BeforeInit;
         await _ResetProtectedSessionStore();
@@ -802,6 +853,12 @@
         }
     }
 
+    private async Task _PSSReadOrCreateSessionId()
+    {
+        var stored = await ProtectedSessionStore.GetAsync<string>(s_storageSessionId);
+        if (stored.Success && !string.IsNullOrEmpty(stored.Value)) _sessionId = stored.Value;
+        else await ProtectedSessionStore.SetAsync(s_storageSessionId, _sessionId);
+    }
     private async Task _PSSReadMyMediaIndexes()
     {
         _myMediaIndexes = (await ProtectedSessionStore.GetAsync<List<Tuple<int, string>>>(_storagePrefix + s_storageMyMediaList)).Value;
@@ -809,6 +866,9 @@
     private async Task _PSSReadMyMediaCurrentIndex()
     {
         _myMediaCurrentIndex = (await ProtectedSessionStore.GetAsync<int>(_storagePrefix + s_storageMyMediaCurrentIndex)).Value;
+        // missing in sessions started before it was stored
+        var furthest = await ProtectedSessionStore.GetAsync<int>(_storagePrefix + s_storageMyMediaFurthestIndex);
+        _myFurthestIndex = furthest.Success ? Math.Max(furthest.Value, _myMediaCurrentIndex) : _myMediaCurrentIndex;
     }
     private async Task _PSSReadStatus()
     {
@@ -830,6 +890,12 @@
     private async Task _PSSWriteMyMediaCurrentIndex()
     {
         await ProtectedSessionStore.SetAsync(_storagePrefix + s_storageMyMediaCurrentIndex, _myMediaCurrentIndex);
+        // also when equal, so a new session overwrites a value left in the storage
+        if (_myMediaCurrentIndex >= _myFurthestIndex)
+        {
+            _myFurthestIndex = _myMediaCurrentIndex;
+            await ProtectedSessionStore.SetAsync(_storagePrefix + s_storageMyMediaFurthestIndex, _myFurthestIndex);
+        }
     }
     private async Task _PSSWriteStatus()
     {
@@ -849,6 +915,7 @@
     }
     private async Task _ResetProtectedSessionStore()
     {
+        await ProtectedSessionStore.DeleteAsync(_storagePrefix + s_storageMyMediaFurthestIndex);
         await _PSSDeleteMyMediaCurrentIndex();
         await _PSSDeleteMyMediaIndexes();
         await _PSSDeleteStatus();
