@@ -1,0 +1,65 @@
+name: PR build
+
+# Packages every pull request like a release, so testers can try it before it's merged.
+# The download links are commented by pr-build-comment.yml, because pull requests from forks
+# only get a read-only token here.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore src/Sorter/Sorter.csproj
+
+      # tests run in ci.yml
+      - name: Publish
+        run: |
+          for rid in win-x64 linux-x64; do
+            dotnet publish src/Sorter/Sorter.csproj -c Release -p:PublishProfile="$rid" -p:Version="0.0.0-pr$PR_NUMBER" -o "out/$rid"
+          done
+
+      # artifacts are always zipped and the zip drops the executable bit, so the Linux package stays a tar.gz inside
+      - name: Package Linux
+        run: tar -czf "out/sorter-pr$PR_NUMBER-linux64.tar.gz" -C out/linux-x64 .
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sorter-pr${{ github.event.pull_request.number }}-win64
+          path: out/win-x64/
+          retention-days: 30
+
+      - name: Upload Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sorter-pr${{ github.event.pull_request.number }}-linux64
+          path: out/sorter-pr${{ github.event.pull_request.number }}-linux64.tar.gz
+          retention-days: 30
+
+      # workflow_run doesn't tell which pull request a fork run belongs to
+      - name: Save pull request number
+        run: echo "$PR_NUMBER" > pr-number
+
+      - name: Upload pull request number
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-number
+          path: pr-number
+          retention-days: 1
