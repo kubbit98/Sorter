@@ -36,6 +36,8 @@ namespace Sorter.Data
         private MediaUrlBuilder urlBuilder = MediaUrlBuilder.Empty;
         private bool initialized;
 
+        public SessionRegistry Sessions { get; } = new();
+
         public FileService(IConfiguration configuration, IOptionsMonitor<ConfigOptions> options, IOptionsMonitor<KeyBindsOptions> keyOptions, ConfigOptionsService configOptionsService, ILogger<FileService> logger, ThumbnailScheduler thumbnailScheduler, FileScanner fileScanner, FileOperations fileOperations)
         {
             _fileOperations = fileOperations;
@@ -74,6 +76,7 @@ namespace Sorter.Data
                     indexOfLastProcessingFile = -1;
                     AssignKeyBinds();
                 }
+                Sessions.ResetTakenFiles();
 
                 _thumbnailScheduler.Reset();
                 if (newFiles.Count > 0)
@@ -114,7 +117,7 @@ namespace Sorter.Data
         /// <summary>
         /// Hands out the next file not yet shown in any session, so sessions split the files between them.
         /// </summary>
-        public int? GetNextIndex()
+        public int? GetNextIndex(string sessionId)
         {
             int index;
             IReadOnlyList<File> currentFiles;
@@ -124,6 +127,7 @@ namespace Sorter.Data
                 index = ++indexOfLastProcessingFile;
                 currentFiles = files;
             }
+            Sessions.RecordTakenFile(sessionId);
             _thumbnailScheduler.ScheduleAhead(currentFiles, index);
             return index;
         }

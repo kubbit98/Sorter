@@ -8,6 +8,7 @@
 @inject IHostApplicationLifetime AppLifetime
 @inject IToastService toastService
 @inject ProtectedSessionStorage ProtectedSessionStore
+@implements IDisposable
 
 <PageTitle>sorter app</PageTitle>
 
@@ -103,6 +104,12 @@
                             }
                         }
                     </p>
+                    @if (_otherSessions.Count > 0)
+                    {
+                        <p class="small text-body-secondary mb-0">
+                            @(_otherSessions.Count == 1 ? "1 other session" : $"{_otherSessions.Count} other sessions") · @_otherSessions.TakenFiles @(_otherSessions.TakenFiles == 1 ? "file" : "files") there
+                        </p>
+                    }
                 </div>
                 @*password*@
                 @if (!_password!.Equals(string.Empty))
@@ -253,6 +260,11 @@
     private const string s_storageMyMediaList = "_MyMediaIndexes";
     private const string s_storageMyMediaCurrentIndex = "_MyMediaCurrentIndex";
     private const string s_storageStatus = "_Status";
+    // not prefixed, the session stays the same when the files are scanned again
+    private const string s_storageSessionId = "SessionId";
+    private string _sessionId = Guid.NewGuid().ToString("N");
+    private OtherSessions _otherSessions;
+    private bool _disposed;
     private string _storagePrefix = string.Empty;
 
     private const bool SHOW_DEBUG_INFO = false;
@@ -302,6 +314,11 @@
     {
         if (firstRender)
         {
+            // before the status is read, so no file is taken under a temporary id
+            await _PSSReadOrCreateSessionId();
+            FileService.Sessions.Changed += OnSessionsChanged;
+            FileService.Sessions.Attach(_sessionId);
+            _otherSessions = FileService.Sessions.GetOtherSessions(_sessionId);
             _storagePrefix = await FileService.GetStoragePrefix();
             await _PSSReadStatus();
             switch (_status)
@@ -337,6 +354,23 @@
         }
         if (firstRender) StateHasChanged();
     }
+    private void OnSessionsChanged()
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            _otherSessions = FileService.Sessions.GetOtherSessions(_sessionId);
+            StateHasChanged();
+        });
+    }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        FileService.Sessions.Changed -= OnSessionsChanged;
+        FileService.Sessions.Detach(_sessionId);
+    }
     private async Task LoadSession()
     {
         _folders = await FileService.GetFoldersAsync();
@@ -350,7 +384,7 @@
             toastService.ShowError("Cannot initialize service. The destination or/and source path is invalid. Visit the configuration page");
             return;
         }
-        int? index = FileService.GetNextIndex();
+        int? index = FileService.GetNextIndex(_sessionId);
         if (index.HasValue)
         {
             _myMediaIndexes = new List<Tuple<int, string>>();
@@ -359,7 +393,7 @@
             if (_currentFile == null) return;
             _newFileName = _currentFile.Name;
             _myMediaIndexes.Add(new Tuple<int, string>(_currentFile.FIndex!.Value, _currentFile.Name));
-            int? nextIndex = FileService.GetNextIndex();
+            int? nextIndex = FileService.GetNextIndex(_sessionId);
             if (nextIndex.HasValue)
             {
                 _nextFile = await GetFileFromFileService(nextIndex.Value);
@@ -415,7 +449,7 @@
             }
             else
             {
-                int? index = FileService.GetNextIndex();
+                int? index = FileService.GetNextIndex(_sessionId);
                 if (index.HasValue)
                 {
                     _nextFile = await GetFileFromFileService(index.Value);
@@ -802,6 +836,12 @@
         }
     }
 
+    private async Task _PSSReadOrCreateSessionId()
+    {
+        var stored = await ProtectedSessionStore.GetAsync<string>(s_storageSessionId);
+        if (stored.Success && !string.IsNullOrEmpty(stored.Value)) _sessionId = stored.Value;
+        else await ProtectedSessionStore.SetAsync(s_storageSessionId, _sessionId);
+    }
     private async Task _PSSReadMyMediaIndexes()
     {
         _myMediaIndexes = (await ProtectedSessionStore.GetAsync<List<Tuple<int, string>>>(_storagePrefix + s_storageMyMediaList)).Value;
