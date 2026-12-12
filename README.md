@@ -65,16 +65,11 @@ You can look at some deeper settings in [appsettings.json](https://github.com/ku
   - Entering the configuration will require a password.
   - Resetting and shutting down the application (before reaching the final screen) will require a password.
   - In the application's configuration, it will be possible to choose whether users without the specified password will be able to rename files.
-- UseThumbnails:
-  
-  (boolean) Default: true
-  
-  The application can speed up the loading of subsequent files with thumbnails it can generate moments before a file is used. The acceleration involves sending tiny files to the browser instead of full multi-megabyte images, only to view them for a few seconds. However, this behavior minimally increases CPU usage (we have to generate the thumbnail) and saves the thumbnail in the appropriate folder.
 - TempPath
 
   (string/path) Default: "Temp"
 
-  If the application has thumbnail generation enabled, it needs to save them somewhere. So it saves them in the folder indicated in the above parameter, by default it creates a Temp folder in the application folder. For example, you can set it to "c:\users\tempFiles". **Everything inside this folder is deleted every time the application starts**, so never point it at a folder containing anything else. If you don't know if you need to change it, you probably shouldn't change it.
+  The application speeds up loading of photos with thumbnails generated moments before a file is shown, so the browser gets tiny files instead of full multi-megabyte images. Thumbnails and converted images (HEIC, BMP, RAW and the like) are saved in the folder indicated in the above parameter, by default it creates a Temp folder in the application folder. For example, you can set it to "c:\users\tempFiles". **Everything inside this folder is deleted every time the application starts**, so never point it at a folder containing anything else. If you don't know if you need to change it, you probably shouldn't change it.
 
 ## Roadmap
 

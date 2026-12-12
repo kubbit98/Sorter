@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using Sorter.Data;
 
 namespace Sorter.Tests;
@@ -17,13 +16,6 @@ public class SorterSettingsTests : IDisposable
 
     public void Dispose() => _root.Dispose();
 
-    private static IConfiguration Configuration(string? useThumbnails = null)
-    {
-        var values = new Dictionary<string, string?>();
-        if (useThumbnails != null) values["UseThumbnails"] = useThumbnails;
-        return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
-    }
-
     private ConfigOptions ValidOptions() => new() { Source = _source, Destination = _destination };
 
     [Theory]
@@ -35,7 +27,7 @@ public class SorterSettingsTests : IDisposable
         var options = ValidOptions();
         options.Source = source == "missing" ? _root.Combine("missing") : source;
 
-        Assert.False(SorterSettings.TryCreate(options, Configuration(), out var settings));
+        Assert.False(SorterSettings.TryCreate(options, out var settings));
         Assert.Null(settings);
     }
 
@@ -47,7 +39,7 @@ public class SorterSettingsTests : IDisposable
         var options = ValidOptions();
         options.Destination = destination == "missing" ? _root.Combine("missing") : destination;
 
-        Assert.False(SorterSettings.TryCreate(options, Configuration(), out _));
+        Assert.False(SorterSettings.TryCreate(options, out _));
     }
 
     [Fact]
@@ -60,7 +52,7 @@ public class SorterSettingsTests : IDisposable
             ExcludeDirsSource = [Path.GetRelativePath(Directory.GetCurrentDirectory(), Path.Combine(_source, "skip"))]
         };
 
-        Assert.True(SorterSettings.TryCreate(options, Configuration(), out var settings));
+        Assert.True(SorterSettings.TryCreate(options, out var settings));
         Assert.Equal(_source, settings.Source);
         Assert.Equal(_destination, settings.Destination);
         Assert.Equal([Path.Combine(_source, "skip")], settings.ExcludedSourceDirectories);
@@ -75,7 +67,7 @@ public class SorterSettingsTests : IDisposable
         options.WhiteList = null!;
         options.BlackList = null!;
 
-        Assert.True(SorterSettings.TryCreate(options, Configuration(), out var settings));
+        Assert.True(SorterSettings.TryCreate(options, out var settings));
         Assert.Empty(settings.ExcludedSourceDirectories);
         Assert.Empty(settings.ExcludedDestinationDirectories);
         Assert.True(settings.Filter.IsAllowed("jpg"));
@@ -88,19 +80,9 @@ public class SorterSettingsTests : IDisposable
         options.UseWhiteListInsteadOfBlackList = true;
         options.WhiteList = ["txt"];
 
-        Assert.True(SorterSettings.TryCreate(options, Configuration(), out var settings));
+        Assert.True(SorterSettings.TryCreate(options, out var settings));
         Assert.True(settings.Filter.IsAllowed("txt"));
         Assert.False(settings.Filter.IsAllowed("jpg"));
-    }
-
-    [Theory]
-    [InlineData("true", true)]
-    [InlineData("false", false)]
-    [InlineData(null, false)]
-    public void UseThumbnails_ComesFromAppSettings(string? value, bool expected)
-    {
-        Assert.True(SorterSettings.TryCreate(ValidOptions(), Configuration(value), out var settings));
-        Assert.Equal(expected, settings.UseThumbnails);
     }
 
     [Fact]

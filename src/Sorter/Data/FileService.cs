@@ -60,7 +60,7 @@ namespace Sorter.Data
                 }
                 // config.json is reloaded asynchronously after the configuration dialog saves it
                 while (!_configOptionsService.CheckMonitor(_options.CurrentValue)) await Task.Delay(100);
-                if (!SorterSettings.TryCreate(_options.CurrentValue, _configuration, out var newSettings)) return false;
+                if (!SorterSettings.TryCreate(_options.CurrentValue, out var newSettings)) return false;
 
                 // scanning reads the disk, other sessions keep using the previous lists until the swap below
                 var newFiles = _fileScanner.ScanFiles(newSettings.Source, newSettings.ExcludedSourceDirectories, newSettings.Filter);
@@ -76,7 +76,7 @@ namespace Sorter.Data
                 }
 
                 _thumbnailScheduler.Reset();
-                if (newSettings.UseThumbnails && newFiles.Count > 0)
+                if (newFiles.Count > 0)
                 {
                     _thumbnailScheduler.ScheduleAhead(newFiles, 0);
                     await Task.WhenAny(_thumbnailScheduler.Schedule(newFiles[0]), Task.Delay(s_firstThumbnailTimeout));
@@ -118,15 +118,13 @@ namespace Sorter.Data
         {
             int index;
             IReadOnlyList<File> currentFiles;
-            bool useThumbnails;
             lock (_stateLock)
             {
                 if (indexOfLastProcessingFile >= files.Count - 1) return null;
                 index = ++indexOfLastProcessingFile;
                 currentFiles = files;
-                useThumbnails = settings.UseThumbnails;
             }
-            if (useThumbnails) _thumbnailScheduler.ScheduleAhead(currentFiles, index);
+            _thumbnailScheduler.ScheduleAhead(currentFiles, index);
             return index;
         }
         public File? GetFileAtIndex(int index)
