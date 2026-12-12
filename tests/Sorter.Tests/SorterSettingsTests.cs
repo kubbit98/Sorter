@@ -86,6 +86,19 @@ public class SorterSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Filter_UsesConditionsFromOptions()
+    {
+        var options = ValidOptions();
+        options.UseWhiteListInsteadOfBlackList = true;
+        options.WhiteList = ["txt"];
+        options.FilterConditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.MatchesNone, Values = ["*test*"] }];
+
+        Assert.True(SorterSettings.TryCreate(options, out var settings));
+        Assert.True(settings.Filter.IsAllowed("a.jpg"));
+        Assert.False(settings.Filter.IsAllowed("a_test.txt"));
+    }
+
+    [Fact]
     public void ToFullPaths_SkipsNullAndBlankEntries()
     {
         Assert.Empty(SorterSettings.ToFullPaths(null));

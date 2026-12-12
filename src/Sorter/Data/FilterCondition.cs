@@ -1,13 +1,17 @@
 using System.IO.Enumeration;
+using System.Text.Json.Serialization;
 
 namespace Sorter.Data;
 
+// names instead of numbers keep config.json readable and editable by hand
+[JsonConverter(typeof(JsonStringEnumConverter<FilterJoin>))]
 public enum FilterJoin
 {
     And,
     Or
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<FilterField>))]
 public enum FilterField
 {
     Extension,
@@ -15,6 +19,7 @@ public enum FilterField
     Name
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<FilterOperator>))]
 public enum FilterOperator
 {
     MatchesAny,
@@ -40,6 +45,13 @@ public class FilterCondition
         bool matchesAny = (Values ?? []).Any(value => GlobMatches(Normalize(value), text));
         return Operator == FilterOperator.MatchesAny ? matchesAny : !matchesAny;
     }
+
+    public bool HasSameValues(FilterCondition other) =>
+        Join == other.Join && Field == other.Field && Operator == other.Operator
+        && (Values ?? []).SequenceEqual(other.Values ?? []);
+
+    public static bool HaveSameValues(IReadOnlyList<FilterCondition> first, IReadOnlyList<FilterCondition> second) =>
+        first.Count == second.Count && first.Zip(second).All(pair => pair.First.HasSameValues(pair.Second));
 
     private string Normalize(string? value) =>
         Field == FilterField.Extension ? FileFilter.NormalizeExtension(value) : value ?? string.Empty;

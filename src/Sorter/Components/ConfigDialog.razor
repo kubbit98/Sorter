@@ -300,6 +300,8 @@
             UseWhiteListInsteadOfBlackList = _useWhite,
             WhiteList = _whiteList.ToArray(),
             BlackList = _blackList.ToArray(),
+            // not editable in the dialog yet, kept so saving doesn't drop conditions added by hand
+            FilterConditions = configOptions.CurrentValue.FilterConditions,
             AllowRename = _allowRename
         };
         try

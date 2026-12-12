@@ -61,4 +61,24 @@ public class ConfigOptionsServiceTests
         _keyBindsMonitor.CurrentValue = new KeyBindsOptions { KeyBinds = new() { ["a"] = "/folder" } };
         Assert.True(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
     }
+
+    [Fact]
+    public async Task WaitUntilApplied_ComparesFilterConditions()
+    {
+        var saved = new ConfigOptions
+        {
+            Source = "/a",
+            Destination = "/b",
+            FilterConditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.MatchesNone, Values = ["*test*"] }]
+        };
+
+        Assert.False(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
+        _configMonitor.CurrentValue = new ConfigOptions
+        {
+            Source = "/a",
+            Destination = "/b",
+            FilterConditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.MatchesNone, Values = ["*test*"] }]
+        };
+        Assert.True(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
+    }
 }
