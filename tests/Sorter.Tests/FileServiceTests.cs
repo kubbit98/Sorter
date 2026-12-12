@@ -115,7 +115,25 @@ public class FileServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task BlackList_MatchesFileExtensionsIgnoringCase()
+    public async Task FilterConditions_AreAppliedToListedFiles()
+    {
+        CreateSourceFile("photo.jpg");
+        CreateSourceFile("photo_test.jpg");
+        CreateSourceFile("notes.txt");
+        CreateSourceFile(Path.Combine("sub", "README.txt"));
+
+        var service = await CreateInitializedServiceAsync(o => o.FilterConditions =
+        [
+            new FilterCondition { Field = FilterField.Extension, Operator = FilterOperator.MatchesNone, Values = ["txt"] },
+            new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.MatchesNone, Values = ["*test*"] },
+            new FilterCondition { Join = FilterJoin.Or, Field = FilterField.Name, Operator = FilterOperator.MatchesAny, Values = ["README*"] }
+        ]);
+
+        Assert.Equal(["photo.jpg", "README.txt"], ListFileNames(service));
+    }
+
+    [Fact]
+    public async Task LegacyBlackList_MatchesFileExtensionsIgnoringCase()
     {
         CreateSourceFile("a.mp4");
         CreateSourceFile("b.MP4");
@@ -127,7 +145,7 @@ public class FileServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhiteList_ListsOnlyGivenExtensions()
+    public async Task LegacyWhiteList_ListsOnlyGivenExtensions()
     {
         CreateSourceFile("a.mp4");
         CreateSourceFile("b.TXT");
