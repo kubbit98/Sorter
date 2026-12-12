@@ -99,6 +99,16 @@ public class ConfigOptionsTests
     }
 
     [Fact]
+    public void LegacyLists_AreNotSaved()
+    {
+        string json = JsonSerializer.Serialize(new ConfigOptions { UseWhiteListInsteadOfBlackList = true, WhiteList = ["jpg"], BlackList = ["mp4"] });
+
+        Assert.DoesNotContain("UseWhiteListInsteadOfBlackList", json);
+        Assert.DoesNotContain("WhiteList", json);
+        Assert.DoesNotContain("BlackList", json);
+    }
+
+    [Fact]
     public void NullConditionEntries_AreSkipped()
     {
         var options = new ConfigOptions { FilterConditions = [null!, new FilterCondition { Values = ["jpg"] }] };

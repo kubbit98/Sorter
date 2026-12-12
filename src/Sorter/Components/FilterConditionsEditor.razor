@@ -1,0 +1,127 @@
+@using Sorter.Data;
+
+<p class="text-body-secondary small mb-2">
+    Values are patterns: <code>*</code> matches any characters, <code>?</code> one character, case is ignored.
+    The name includes the extension. AND is evaluated before OR, so each box below is one group
+    and a file is listed when all conditions in at least one group are met.
+</p>
+
+@if (Rows.Count == 0)
+{
+    <p class="mb-2">No conditions, all files are listed.</p>
+}
+
+@for (int groupStart = 0; groupStart < Rows.Count; groupStart = NextGroupStart(groupStart))
+{
+    int start = groupStart;
+    if (start > 0)
+    {
+        <div class="d-flex align-items-center my-2">
+            <hr class="flex-grow-1 m-0" />
+            <span class="badge text-bg-secondary mx-2">OR</span>
+            <hr class="flex-grow-1 m-0" />
+        </div>
+    }
+    <div class="border rounded p-2">
+        @for (int i = start; i < NextGroupStart(start); i++)
+        {
+            int index = i;
+            Row row = Rows[index];
+            <div class="d-flex flex-wrap align-items-center gap-2 @(index > start ? "mt-2" : "")">
+                @if (index > 0)
+                {
+                    <select class="form-select form-select-sm w-auto" aria-label="Join with previous condition" @bind="row.Join" data-prevent-keydown>
+                        <option value="@FilterJoin.And">AND</option>
+                        <option value="@FilterJoin.Or">OR</option>
+                    </select>
+                }
+                <select class="form-select form-select-sm w-auto" aria-label="Field" @bind="row.Field" data-prevent-keydown>
+                    <option value="@FilterField.Extension">Extension</option>
+                    <option value="@FilterField.Name">Name</option>
+                </select>
+                <select class="form-select form-select-sm w-auto" aria-label="Operator" @bind="row.Operator" data-prevent-keydown>
+                    <option value="@FilterOperator.MatchesAny">@(row.Field == FilterField.Extension ? "is one of" : "matches any of")</option>
+                    <option value="@FilterOperator.MatchesNone">@(row.Field == FilterField.Extension ? "is none of" : "matches none of")</option>
+                </select>
+                @foreach (string value in row.Values)
+                {
+                    <span class="border rounded px-2 py-1">
+                        @(value.Length == 0 ? "No extension" : value)
+                        <button class="btn btn-outline-secondary btn-sm py-0 ms-1" @onclick="() => row.Values.Remove(value)" aria-label="Remove value" data-prevent-keydown>X</button>
+                    </span>
+                }
+                <input class="form-control form-control-sm w-auto" placeholder="@(row.Field == FilterField.Extension ? "e.g. jpg" : "e.g. *test*")"
+                       aria-label="New value" @bind="row.NewValue" @bind:event="oninput" @onkeydown="e => AddValueOnEnter(e, row)" data-prevent-keydown />
+                <button class="btn btn-dark btn-sm" @onclick="() => AddValue(row)" data-prevent-keydown>Add</button>
+                <div class="ms-auto btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary" @onclick="() => Move(index, -1)" disabled="@(index == 0)" aria-label="Move up" data-prevent-keydown><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                    <button class="btn btn-outline-secondary" @onclick="() => Move(index, 1)" disabled="@(index == Rows.Count - 1)" aria-label="Move down" data-prevent-keydown><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                    <button class="btn btn-outline-danger" @onclick="() => Rows.RemoveAt(index)" aria-label="Remove condition" data-prevent-keydown><i class="bi bi-trash" aria-hidden="true"></i></button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<button class="btn btn-dark btn-sm mt-2" @onclick="AddRow" data-prevent-keydown>Add condition</button>
+
+@code {
+    /// <summary>Edited in place, the owner reads it back with <see cref="Row.ToCondition"/>.</summary>
+    [Parameter, EditorRequired] public List<Row> Rows { get; set; } = [];
+
+    public class Row
+    {
+        public FilterJoin Join { get; set; } = FilterJoin.And;
+        public FilterField Field { get; set; } = FilterField.Extension;
+        public FilterOperator Operator { get; set; } = FilterOperator.MatchesAny;
+        public List<string> Values { get; set; } = [];
+        public string NewValue { get; set; } = string.Empty;
+
+        // copies, so editing doesn't change the options shared by the whole app
+        public static Row From(FilterCondition condition) => new()
+        {
+            Join = condition.Join,
+            Field = condition.Field,
+            Operator = condition.Operator,
+            Values = (condition.Values ?? []).ToList()
+        };
+
+        public FilterCondition ToCondition() => new()
+        {
+            Join = Join,
+            Field = Field,
+            Operator = Operator,
+            Values = Values.ToArray()
+        };
+    }
+
+    private int NextGroupStart(int groupStart)
+    {
+        int next = groupStart + 1;
+        while (next < Rows.Count && Rows[next].Join != FilterJoin.Or) next++;
+        return next;
+    }
+
+    private void AddRow() => Rows.Add(new Row());
+
+    private void Move(int index, int offset)
+    {
+        int target = index + offset;
+        if (target < 0 || target >= Rows.Count) return;
+        (Rows[index], Rows[target]) = (Rows[target], Rows[index]);
+    }
+
+    private void AddValueOnEnter(KeyboardEventArgs e, Row row)
+    {
+        if (e.Key == "Enter") AddValue(row);
+    }
+
+    private static void AddValue(Row row)
+    {
+        string value = row.Field == FilterField.Extension ? FileFilter.NormalizeExtension(row.NewValue) : row.NewValue.Trim();
+        // an empty extension means "no extension", an empty name pattern would never match
+        if (row.Field == FilterField.Name && value.Length == 0) return;
+        if (!row.Values.Contains(value, StringComparer.OrdinalIgnoreCase)) row.Values.Add(value);
+        row.NewValue = string.Empty;
+    }
+}
