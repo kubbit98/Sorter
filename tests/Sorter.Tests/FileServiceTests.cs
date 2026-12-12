@@ -360,7 +360,7 @@ public class FileServiceTests : IDisposable
         for (int round = 0; round < 20; round++)
         {
             Assert.True(await service.InitializeFiles(true));
-            var indexes = new System.Collections.Concurrent.ConcurrentBag<int?>();
+            var indexes = new System.Collections.Concurrent.ConcurrentBag<(int Session, int? Index)>();
             using var start = new Barrier(8);
 
             // 8 sessions asking at the same moment, together more often than there are files
@@ -368,12 +368,14 @@ public class FileServiceTests : IDisposable
             {
                 service.Sessions.Attach($"session{session}");
                 start.SignalAndWait();
-                for (int i = 0; i < fileCount / 4; i++) indexes.Add(service.GetNextIndex($"session{session}"));
+                for (int i = 0; i < fileCount / 4; i++) indexes.Add((session, service.GetNextIndex($"session{session}")));
             })));
 
-            var handedOut = indexes.Where(i => i != null).Select(i => i!.Value).ToList();
-            Assert.Equal(Enumerable.Range(0, fileCount), handedOut.Order());
-            Assert.Equal(new OtherSessions(8, fileCount), service.Sessions.GetOtherSessions("observer"));
+            var handedOut = indexes.Where(i => i.Index != null).ToList();
+            Assert.Equal(Enumerable.Range(0, fileCount), handedOut.Select(i => i.Index!.Value).Order());
+            // a session can end up with no file when the others take them all first, it isn't counted then
+            int sessionsWithFiles = handedOut.Select(i => i.Session).Distinct().Count();
+            Assert.Equal(new OtherSessions(sessionsWithFiles, fileCount), service.Sessions.GetOtherSessions("observer"));
         }
     }
 
