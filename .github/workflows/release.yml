@@ -38,13 +38,13 @@ jobs:
 
       - name: Package
         run: |
-          (cd out/win-x64 && zip -qr "../v$VERSION-win64.zip" .)
-          tar -czf "out/v$VERSION-linux64.tar.gz" -C out/linux-x64 .
+          (cd out/win-x64 && zip -qr "../sorter-v$VERSION-win64.zip" .)
+          tar -czf "out/sorter-v$VERSION-linux64.tar.gz" -C out/linux-x64 .
 
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME"
-          "out/v$VERSION-win64.zip" "out/v$VERSION-linux64.tar.gz"
+          "out/sorter-v$VERSION-win64.zip" "out/sorter-v$VERSION-linux64.tar.gz"
           --draft --generate-notes --title "$GITHUB_REF_NAME"
