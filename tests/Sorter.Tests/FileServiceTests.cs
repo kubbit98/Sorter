@@ -354,7 +354,7 @@ public class FileServiceTests : IDisposable
         for (int i = 0; i < 8; i++) CreateSourceFile($"{i}.jpg");
         var service = await CreateInitializedServiceAsync();
 
-        for (int i = 0; i < 4; i++) service.GetNextIndex();
+        for (int i = 0; i < 4; i++) service.GetNextIndex("session");
 
         // the 4th file is index 3, files 3..7 are scheduled, all 8 in total
         await WaitUntil(() => _thumbnailGenerator.Calls == 8);
@@ -378,19 +378,75 @@ public class FileServiceTests : IDisposable
         for (int round = 0; round < 20; round++)
         {
             Assert.True(await service.InitializeFiles(true));
-            var indexes = new System.Collections.Concurrent.ConcurrentBag<int?>();
+            var indexes = new System.Collections.Concurrent.ConcurrentBag<(int Session, int? Index)>();
             using var start = new Barrier(8);
 
             // 8 sessions asking at the same moment, together more often than there are files
-            await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+            await Task.WhenAll(Enumerable.Range(0, 8).Select(session => Task.Run(() =>
             {
+                service.Sessions.Attach($"session{session}");
                 start.SignalAndWait();
-                for (int i = 0; i < fileCount / 4; i++) indexes.Add(service.GetNextIndex());
+                for (int i = 0; i < fileCount / 4; i++) indexes.Add((session, service.GetNextIndex($"session{session}")));
             })));
 
-            var handedOut = indexes.Where(i => i != null).Select(i => i!.Value).ToList();
-            Assert.Equal(Enumerable.Range(0, fileCount), handedOut.Order());
+            var handedOut = indexes.Where(i => i.Index != null).ToList();
+            Assert.Equal(Enumerable.Range(0, fileCount), handedOut.Select(i => i.Index!.Value).Order());
+            // a session can end up with no file when the others take them all first, it isn't counted then
+            int sessionsWithFiles = handedOut.Select(i => i.Session).Distinct().Count();
+            Assert.Equal(new OtherSessions(sessionsWithFiles, fileCount), service.Sessions.GetOtherSessions("observer"));
         }
+    }
+
+    [Fact]
+    public async Task GetNextIndex_RecordsTheFileForTheSession()
+    {
+        for (int i = 0; i < 5; i++) CreateSourceFile($"{i}.txt");
+        var service = await CreateInitializedServiceAsync();
+        service.Sessions.Attach("a");
+        service.Sessions.Attach("b");
+
+        service.GetNextIndex("a");
+        service.GetNextIndex("a");
+        service.GetNextIndex("b");
+
+        Assert.Equal(new OtherSessions(1, 1), service.Sessions.GetOtherSessions("a"));
+        Assert.Equal(new OtherSessions(1, 2), service.Sessions.GetOtherSessions("b"));
+    }
+
+    [Fact]
+    public async Task GetProgress_CountsFoundAndHandedOutFiles()
+    {
+        for (int i = 0; i < 3; i++) CreateSourceFile($"{i}.txt");
+        var service = CreateService();
+
+        Assert.Equal(new FileProgress(0, 0), service.GetProgress());
+        Assert.True(await service.InitializeFiles(false));
+        Assert.Equal(new FileProgress(3, 0), service.GetProgress());
+
+        service.GetNextIndex("a");
+        service.GetNextIndex("b");
+        Assert.Equal(new FileProgress(3, 2), service.GetProgress());
+        Assert.Equal(1, service.GetProgress().Left);
+
+        service.GetNextIndex("a");
+        Assert.Null(service.GetNextIndex("a"));
+        Assert.Equal(new FileProgress(3, 3), service.GetProgress());
+
+        Assert.True(await service.InitializeFiles(true));
+        Assert.Equal(new FileProgress(3, 0), service.GetProgress());
+    }
+
+    [Fact]
+    public async Task ScanningAgain_ResetsTheFilesTakenBySessions()
+    {
+        CreateSourceFile("a.txt");
+        var service = await CreateInitializedServiceAsync();
+        service.Sessions.Attach("a");
+        service.GetNextIndex("a");
+
+        Assert.True(await service.InitializeFiles(true));
+
+        Assert.Equal(new OtherSessions(0, 0), service.Sessions.GetOtherSessions("b"));
     }
 
     [Fact]
