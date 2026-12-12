@@ -68,7 +68,7 @@
                     </div>
                     //exclude dirs source
                     <div class="row mb-3">
-                        <label for="exclude-dirs-sour" class="col-sm-2 col-form-label">Directories in source to exclude:</label>
+                        <label for="exclude-dirs-sour" class="col-sm-2 col-form-label">Directories in source to exclude:<br /><small class="text-body-secondary">optional</small></label>
                         <div class="col-sm-10">
                             <div class="row row-cols-auto">
                                 @foreach (var item in _excludeSourceList)
@@ -121,7 +121,7 @@
                     </div>
                     //exclude dirs destination
                     <div class="row mb-3">
-                        <label for="exclude-dirs-dest" class="col-sm-2 col-form-label">Directories in destination to exclude:</label>
+                        <label for="exclude-dirs-dest" class="col-sm-2 col-form-label">Directories in destination to exclude:<br /><small class="text-body-secondary">optional</small></label>
                         <div class="col-sm-10">
                             <div class="row row-cols-auto">
                                 @foreach (var item in _excludeDestinationList)
