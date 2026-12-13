@@ -68,9 +68,9 @@
                     </div>
                     //exclude dirs source
                     <div class="row mb-3">
-                        <label for="exclude-dirs-sour" class="col-sm-2 col-form-label">Directories in source to exclude:</label>
+                        <label for="exclude-dirs-sour" class="col-sm-2 col-form-label">Directories in source to exclude:<br /><small class="text-body-secondary">optional</small></label>
                         <div class="col-sm-10">
-                            <div class="row row-cols-auto">
+                            <div class="row row-cols-auto align-items-center">
                                 @foreach (var item in _excludeSourceList)
                                 {
                                     <div class="col">
@@ -82,7 +82,7 @@
                                     <input class="form-control" id="exclude-dirs-sour" placeholder="Full path to folder to exclude" @bind="_newExcludeSource" data-prevent-keydown />
                                 </div>
                                 <div class="col">
-                                    <button class="btn btn-dark btn-sm" @onclick="AddExcludeSource" data-prevent-keydown>Add</button>
+                                    <button class="btn btn-outline-secondary btn-sm" @onclick="AddExcludeSource" data-prevent-keydown><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</button>
                                 </div>
                             </div>
                         </div>
@@ -121,9 +121,9 @@
                     </div>
                     //exclude dirs destination
                     <div class="row mb-3">
-                        <label for="exclude-dirs-dest" class="col-sm-2 col-form-label">Directories in destination to exclude:</label>
+                        <label for="exclude-dirs-dest" class="col-sm-2 col-form-label">Directories in destination to exclude:<br /><small class="text-body-secondary">optional</small></label>
                         <div class="col-sm-10">
-                            <div class="row row-cols-auto">
+                            <div class="row row-cols-auto align-items-center">
                                 @foreach (var item in _excludeDestinationList)
                                 {
                                     <div class="col">
@@ -135,7 +135,7 @@
                                     <input class="form-control" id="exclude-dirs-dest" placeholder="Full path to folder to exclude" @bind="_newExcludeDestination" data-prevent-keydown />
                                 </div>
                                 <div class="col">
-                                    <button class="btn btn-dark btn-sm" @onclick="AddExcludeDestination" data-prevent-keydown>Add</button>
+                                    <button class="btn btn-outline-secondary btn-sm" @onclick="AddExcludeDestination" data-prevent-keydown><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</button>
                                 </div>
                             </div>
                         </div>
@@ -154,64 +154,12 @@
                             </div>
                         </div>
                     }
-                    //white or black
+                    //file filter
                     <div class="row mb-3">
-                        <div class="col-sm-10 offset-sm-2">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="use_white" name="use_white" @bind="_useWhite" data-prevent-keydown>
-                                <label class="form-check-label" for="use_white">
-                                    Use white list of extensions instead of black list
-                                </label>
-                            </div>
+                        <label class="col-sm-2 col-form-label">File filter:<br /><small class="text-body-secondary">optional</small></label>
+                        <div class="col-sm-10">
+                            <FilterConditionsEditor Rows="_filterRows" />
                         </div>
-                    </div>
-                    <div class="row mb-3">
-                        @if (_useWhite)
-                        {
-                            <label for="white-list" class="col-sm-2 col-form-label">White list:</label>
-                            <div class="col-sm-10">
-                                <div class="container">
-                                    <div class="row row-cols-auto">
-                                        @foreach (var item in _whiteList)
-                                        {
-                                            <div class="col">
-                                                @(item.Equals("") ? "No extension" : item)
-                                                <button class="btn btn-outline-secondary btn-sm" @onclick="() => RemoveWhite(item)" data-prevent-keydown>X</button>
-                                            </div>
-                                        }
-                                        <div class="col">
-                                            <input class="form-control" id="white-list" placeholder="New extension" @bind="_newWhite" data-prevent-keydown />
-                                        </div>
-                                        <div class="col">
-                                            <button class="btn btn-dark btn-sm" @onclick="AddWhite" data-prevent-keydown>Add</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                        else
-                        {
-                            <label for="black-list" class="col-sm-2 col-form-label">Black list:</label>
-                            <div class="col-sm-10">
-                                <div class="container">
-                                    <div class="row row-cols-auto">
-                                        @foreach (var item in _blackList)
-                                        {
-                                            <div class="col">
-                                                @(item.Equals("") ? "No extension" : item)
-                                                <button class="btn btn-outline-secondary btn-sm" @onclick="() => RemoveBlack(item)" data-prevent-keydown>X</button>
-                                            </div>
-                                        }
-                                        <div class="col">
-                                            <input class="form-control" id="black-list" placeholder="New extension" @bind="_newBlack" data-prevent-keydown />
-                                        </div>
-                                        <div class="col">
-                                            <button class="btn btn-dark btn-sm" @onclick="AddBlack" data-prevent-keydown>Add</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        }
                     </div>
                 }
                 else
@@ -244,11 +192,7 @@
     private string _destination = String.Empty;
     private List<string> _excludeDestinationList = new List<string>();
     private string _newExcludeDestination = String.Empty;
-    private bool _useWhite = true;
-    private List<string> _whiteList = new List<string>();
-    private string _newWhite = String.Empty;
-    private List<string> _blackList = new List<string>();
-    private string _newBlack = String.Empty;
+    private List<FilterConditionsEditor.Row> _filterRows = [];
     private string _unlockBoxPassword = String.Empty;
     private string _truePassword = String.Empty;
     private bool _allowRename = true;
@@ -265,14 +209,14 @@
             _excludeSourceList = SorterSettings.ToFullPaths(configOptions.CurrentValue.ExcludeDirsSource).ToList();
             _destination = ConfigOptionsService.GetPathIfValid(configOptions.CurrentValue.Destination);
             _excludeDestinationList = SorterSettings.ToFullPaths(configOptions.CurrentValue.ExcludeDirsDestination).ToList();
-            _useWhite = configOptions.CurrentValue.UseWhiteListInsteadOfBlackList;
-            _whiteList = (configOptions.CurrentValue.WhiteList ?? []).ToList();
-            _blackList = (configOptions.CurrentValue.BlackList ?? []).ToList();
+            _filterRows = configOptions.CurrentValue.GetFilterConditions().Select(FilterConditionsEditor.Row.From).ToList();
             _truePassword = configuration.GetValue<string>("Password") ?? string.Empty;
             _allowRename = configOptions.CurrentValue.AllowRename;
             if (string.IsNullOrEmpty(_source)) _source = Path.GetFullPath(".");
             if (string.IsNullOrEmpty(_destination)) _destination = Path.GetFullPath(".");
         });
+        // called by the parent when the dialog opens, without it the filter editor keeps editing the previous rows
+        await InvokeAsync(StateHasChanged);
     }
     private async Task Close()
     {
@@ -297,9 +241,7 @@
             ExcludeDirsSource = _excludeSourceList.ToArray(),
             Destination = _destination,
             ExcludeDirsDestination = _excludeDestinationList.ToArray(),
-            UseWhiteListInsteadOfBlackList = _useWhite,
-            WhiteList = _whiteList.ToArray(),
-            BlackList = _blackList.ToArray(),
+            FilterConditions = _filterRows.Select(row => row.ToCondition()).ToArray(),
             AllowRename = _allowRename
         };
         try
@@ -372,26 +314,6 @@
                 logger.LogError(e.Message);
             }
         }
-    }
-    private void RemoveWhite(string white)
-    {
-        _whiteList.Remove(white);
-    }
-    private void AddWhite()
-    {
-        string extension = FileFilter.NormalizeExtension(_newWhite);
-        if (!_whiteList.Contains(extension, StringComparer.OrdinalIgnoreCase)) _whiteList.Add(extension);
-        _newWhite = string.Empty;
-    }
-    private void RemoveBlack(string black)
-    {
-        _blackList.Remove(black);
-    }
-    private void AddBlack()
-    {
-        string extension = FileFilter.NormalizeExtension(_newBlack);
-        if (!_blackList.Contains(extension, StringComparer.OrdinalIgnoreCase)) _blackList.Add(extension);
-        _newBlack = string.Empty;
     }
     private async Task LoadDefaultTestConfig()
     {

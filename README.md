@@ -40,6 +40,27 @@ dotnet run
 
 The basic and most important configuration is done inside the application, it is persistent and saved in the config.json and keybinds.json files next to the application.
 
+### File filter
+
+The file filter is optional. Without conditions all files from the source are listed, conditions narrow the list down. Each condition checks the extension or the full file name (with the extension, without the folder) against a list of patterns:
+
+- `*` matches any characters, `?` one character, case is ignored, e.g. `*test*` or `IMG_*.jpg`.
+- The extension `.` means files without an extension.
+- AND is evaluated before OR. Conditions joined with AND form a group, and a file is listed when all conditions in at least one group are met.
+
+For example, `Extension is none of txt` OR `Name matches any of README*` lists everything except text files, but keeps the README files.
+
+In config.json the filter is stored as `FilterConditions`, which can also be edited by hand:
+
+```json
+"FilterConditions": [
+  { "Join": "And", "Field": "Extension", "Operator": "MatchesNone", "Values": ["txt"] },
+  { "Join": "Or", "Field": "Name", "Operator": "MatchesAny", "Values": ["README*"] }
+]
+```
+
+`Join` connects a condition with the previous one and is ignored for the first condition. Older versions used `UseWhiteListInsteadOfBlackList`, `WhiteList` and `BlackList` instead. These are still read when `FilterConditions` is missing or empty, and the next save from the configuration dialog replaces them with the equivalent condition.
+
 ## Advanced configuration
 You can look at some deeper settings in [appsettings.json](https://github.com/kubbit98/Sorter/blob/master/src/Sorter/appsettings.json) file:
 - Logging

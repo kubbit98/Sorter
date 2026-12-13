@@ -20,9 +20,9 @@ public class FileScanner(ILogger<FileScanner> logger)
             }
             foreach (var fullPathToFile in Directory.GetFiles(sourceDirectory).OrderBy(f => f))
             {
+                if (!filter.IsAllowed(Path.GetFileName(fullPathToFile))) continue;
                 // original case is kept, because the extension is used to rebuild the file name on move/rename
                 var extension = Path.GetExtension(fullPathToFile).Replace(".", "");
-                if (!filter.IsAllowed(extension)) continue;
                 files.Add(new File(fullPathToFile, Path.GetFileNameWithoutExtension(fullPathToFile), extension));
             }
             foreach (var subdirectory in Directory.GetDirectories(sourceDirectory).OrderBy(f => f))

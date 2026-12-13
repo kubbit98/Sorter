@@ -70,7 +70,7 @@ public class FileScannerTests : IDisposable
         _root.CreateFile("src/a.mp4");
         _root.CreateFile("src/sub/b.txt");
 
-        Assert.Equal(["b.txt"], ScanNames(Dir("src"), filter: new FileFilter(false, [], ["mp4"])));
+        Assert.Equal(["b.txt"], ScanNames(Dir("src"), filter: new FileFilter(FileFilter.FromExtensionLists(false, [], ["mp4"]))));
     }
 
     [Theory]

@@ -95,9 +95,7 @@ namespace Sorter.Data
             if (!_configOptionsMonitor.CurrentValue.ExcludeDirsSource.SequenceEqual(config.ExcludeDirsSource)) return false;
             if (!_configOptionsMonitor.CurrentValue.Destination.Equals(config.Destination)) return false;
             if (!_configOptionsMonitor.CurrentValue.ExcludeDirsDestination.SequenceEqual(config.ExcludeDirsDestination)) return false;
-            if (!_configOptionsMonitor.CurrentValue.UseWhiteListInsteadOfBlackList.Equals(config.UseWhiteListInsteadOfBlackList)) return false;
-            if (!_configOptionsMonitor.CurrentValue.WhiteList.SequenceEqual(config.WhiteList)) return false;
-            if (!_configOptionsMonitor.CurrentValue.BlackList.SequenceEqual(config.BlackList)) return false;
+            if (!FilterCondition.HaveSameValues(_configOptionsMonitor.CurrentValue.GetFilterConditions(), config.GetFilterConditions())) return false;
             if (!_configOptionsMonitor.CurrentValue.AllowRename.Equals(config.AllowRename)) return false;
             return true;
         }

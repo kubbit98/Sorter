@@ -6,10 +6,7 @@
     "Destination": "TestFolder/dst",
     "ExcludeDirsDestination": [
     ],
-    "UseWhiteListInsteadOfBlackList": false,
-    "WhiteList": [
-    ],
-    "BlackList": [
+    "FilterConditions": [
     ],
     "AllowRename": true
   }

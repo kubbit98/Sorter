@@ -43,7 +43,13 @@ public class ConfigSaveIntegrationTests : IDisposable
             new DestinationDFP(null, NullLogger.Instance), new SourceDFP(null, NullLogger.Instance),
             monitor, provider.GetRequiredService<IOptionsMonitor<KeyBindsOptions>>(), configuration);
         var previous = monitor.CurrentValue;
-        var saved = new ConfigOptions { Source = source, Destination = destination, AllowRename = false, BlackList = ["mp4"] };
+        var saved = new ConfigOptions
+        {
+            Source = source,
+            Destination = destination,
+            AllowRename = false,
+            FilterConditions = [new FilterCondition { Field = FilterField.Name, Operator = FilterOperator.MatchesNone, Values = ["*test*"] }]
+        };
 
         service.SaveOptions(saved);
 

@@ -40,8 +40,7 @@ public sealed class SorterSettings
             destination,
             ToFullPaths(options.ExcludeDirsSource),
             ToFullPaths(options.ExcludeDirsDestination),
-            // lists can be null when config.json contains e.g. "WhiteList": null
-            new FileFilter(options.UseWhiteListInsteadOfBlackList, options.WhiteList ?? [], options.BlackList ?? []));
+            new FileFilter(options.GetFilterConditions()));
         return true;
     }
 
