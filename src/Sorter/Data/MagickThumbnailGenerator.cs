@@ -5,8 +5,6 @@ namespace Sorter.Data;
 
 public class MagickThumbnailGenerator : IThumbnailGenerator
 {
-    public const int DefaultMaxSize = 850;
-
     private static readonly string[] s_rawExtensions = ["dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "rwl", "3fr", "iiq", "x3f", "kdc", "dcr", "mrw", "erf", "mef", "mos"];
     private static readonly string[] s_supportedExtensions = ["bmp", "gif", "jpg", "jpeg", "jfif", "jpe", "pbm", "png", "tiff", "tif", "tga", "webp", "heic", "heif", "hif", .. s_rawExtensions];
     // formats browsers can't display reliably are always converted
@@ -41,13 +39,11 @@ public class MagickThumbnailGenerator : IThumbnailGenerator
     private static readonly Lazy<bool> s_initialization = new(InitializeImageMagick);
 
     private readonly string _outputDirectory;
-    private readonly int _maxSize;
 
-    public MagickThumbnailGenerator(string outputDirectory, int maxSize = DefaultMaxSize)
+    public MagickThumbnailGenerator(string outputDirectory)
     {
         EnsureInitialized();
         _outputDirectory = Path.GetFullPath(outputDirectory);
-        _maxSize = maxSize;
         Directory.CreateDirectory(_outputDirectory);
     }
 
@@ -58,7 +54,7 @@ public class MagickThumbnailGenerator : IThumbnailGenerator
 
     public bool CanProcess(string extension) => s_supportedExtensions.Contains(extension.ToLowerInvariant());
 
-    public ThumbnailResult Generate(string physicalPath, string extension)
+    public ThumbnailResult Generate(string physicalPath, string extension, int maxSize)
     {
         string normalizedExtension = extension.ToLowerInvariant();
         bool convert = s_conversions.TryGetValue(normalizedExtension, out var conversion);
@@ -77,7 +73,7 @@ public class MagickThumbnailGenerator : IThumbnailGenerator
         }
 
         string? convertedPath = convert ? Save(images, outputExtension, outputFormat) : null;
-        double ratio = Math.Min(_maxSize / (double)images[0].Width, _maxSize / (double)images[0].Height);
+        double ratio = Math.Min(maxSize / (double)images[0].Width, maxSize / (double)images[0].Height);
         if (ratio >= 1) return new ThumbnailResult(null, convertedPath);
 
         // truncated like before, ImageMagick's own fit would round to e.g. 638 instead of 637

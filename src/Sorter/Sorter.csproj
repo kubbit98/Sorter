@@ -31,6 +31,7 @@
 	<ItemGroup>
 		<PackageReference Include="Blazored.Toast" Version="4.2.1" />
 		<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />
+		<PackageReference Include="MetadataExtractor" Version="2.10.0" />
 	</ItemGroup>
 
 	<ItemGroup>

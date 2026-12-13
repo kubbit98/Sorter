@@ -13,17 +13,22 @@ public sealed class SorterSettings
     public IReadOnlyList<string> ExcludedSourceDirectories { get; }
     public IReadOnlyList<string> ExcludedDestinationDirectories { get; }
     public FileFilter Filter { get; }
+    public FileOrder FileOrder { get; }
+    public int ThumbnailMaxSize { get; }
 
-    public static SorterSettings Empty { get; } = new(string.Empty, string.Empty, [], [], FileFilter.AllowAll);
+    public static SorterSettings Empty { get; } = new(string.Empty, string.Empty, [], [], FileFilter.AllowAll, new FileOrder(),
+        ConfigOptions.DefaultThumbnailMaxSize);
 
     private SorterSettings(string source, string destination, IReadOnlyList<string> excludedSourceDirectories,
-        IReadOnlyList<string> excludedDestinationDirectories, FileFilter filter)
+        IReadOnlyList<string> excludedDestinationDirectories, FileFilter filter, FileOrder fileOrder, int thumbnailMaxSize)
     {
         Source = source;
         Destination = destination;
         ExcludedSourceDirectories = excludedSourceDirectories;
         ExcludedDestinationDirectories = excludedDestinationDirectories;
         Filter = filter;
+        FileOrder = fileOrder;
+        ThumbnailMaxSize = thumbnailMaxSize;
     }
 
     /// <summary>
@@ -40,7 +45,9 @@ public sealed class SorterSettings
             destination,
             ToFullPaths(options.ExcludeDirsSource),
             ToFullPaths(options.ExcludeDirsDestination),
-            new FileFilter(options.GetFilterConditions()));
+            new FileFilter(options.GetFilterConditions()),
+            options.GetFileOrder(),
+            options.GetThumbnailMaxSize());
         return true;
     }
 

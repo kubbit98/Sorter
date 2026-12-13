@@ -336,6 +336,16 @@ public class FileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InitializeFiles_CreatesThumbnailsWithConfiguredMaxSize()
+    {
+        CreateSourceFile("a.jpg");
+
+        await CreateInitializedServiceAsync(options => options.ThumbnailMaxSize = 2400);
+
+        Assert.Equal(2400, _thumbnailGenerator.LastMaxSize);
+    }
+
+    [Fact]
     public async Task InitializeFiles_WaitsForFirstThumbnailAndSchedulesTheNextFiles()
     {
         for (int i = 0; i < 8; i++) CreateSourceFile($"{i}.jpg");

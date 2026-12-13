@@ -71,7 +71,9 @@ namespace Sorter.Data
                 if (!SorterSettings.TryCreate(_options.CurrentValue, out var newSettings)) return false;
 
                 // scanning reads the disk, other sessions keep using the previous lists until the swap below
-                var newFiles = _fileScanner.ScanFiles(newSettings.Source, newSettings.ExcludedSourceDirectories, newSettings.Filter);
+                var newFiles = FileSorter.Sort(
+                    _fileScanner.ScanFiles(newSettings.Source, newSettings.ExcludedSourceDirectories, newSettings.Filter),
+                    newSettings.FileOrder);
                 var newFolders = _fileScanner.ScanFolders(newSettings.Destination, newSettings.ExcludedDestinationDirectories);
                 lock (_stateLock)
                 {
@@ -84,7 +86,7 @@ namespace Sorter.Data
                 }
                 Sessions.ResetTakenFiles();
 
-                _thumbnailScheduler.Reset();
+                _thumbnailScheduler.Reset(newSettings.ThumbnailMaxSize);
                 if (newFiles.Count > 0)
                 {
                     _thumbnailScheduler.ScheduleAhead(newFiles, 0);
