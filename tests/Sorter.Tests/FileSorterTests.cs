@@ -98,6 +98,18 @@ public class FileSorterTests : IDisposable
         Assert.Equal(expected, sorted.Select(f => f.PhysicalPath));
     }
 
+    [Fact]
+    public void CaptureTime_ComparesFileNameDatesWithLocalModificationDates()
+    {
+        CreateFile("src/IMG_20240101_120500.jpg", modifiedMinutes: 100);
+        CreateFile("src/VID_20240101_120100.mp4", modifiedMinutes: 100);
+        string notes = _root.CreateFile("src/sub/notes.txt");
+        System.IO.File.SetLastWriteTimeUtc(notes, new DateTime(2024, 1, 1, 12, 3, 0, DateTimeKind.Local).ToUniversalTime());
+
+        Assert.Equal(["VID_20240101_120100.mp4", "notes.txt", "IMG_20240101_120500.jpg"], SortedNames(FileSortKey.CaptureTime, groupByFolder: false));
+        Assert.Equal(["IMG_20240101_120500.jpg", "notes.txt", "VID_20240101_120100.mp4"], SortedNames(FileSortKey.CaptureTime, descending: true, groupByFolder: false));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

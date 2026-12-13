@@ -13,11 +13,13 @@ public static class FileSorter
 
         // the scan lists folder by folder, so the first file of a folder gives the folder's position
         Dictionary<string, int> folderRanks = [];
-        var entries = scannedFiles.Select(file =>
+        // the date taken opens every file, reading in parallel hides the disk latency
+        var keys = scannedFiles.AsParallel().AsOrdered().Select(file => ReadKey(file, order.SortBy)).ToArray();
+        var entries = scannedFiles.Select((file, index) =>
         {
             string folder = Path.GetDirectoryName(file.PhysicalPath) ?? string.Empty;
             if (!folderRanks.TryGetValue(folder, out int rank)) folderRanks[folder] = rank = folderRanks.Count;
-            return (File: file, FolderRank: order.GroupByFolder ? rank : 0, Key: ReadKey(file, order.SortBy));
+            return (File: file, FolderRank: order.GroupByFolder ? rank : 0, Key: keys[index]);
         }).ToList();
 
         var ordered = entries.OrderBy(entry => entry.FolderRank).ThenBy(entry => entry.Key is null);
@@ -30,6 +32,7 @@ public static class FileSorter
         if (sortBy == FileSortKey.Name) return file.NameWithExtension;
         try
         {
+            if (sortBy == FileSortKey.CaptureTime) return CaptureDateReader.Read(file.PhysicalPath, file.NameWithExtension);
             var info = new FileInfo(file.PhysicalPath);
             // a missing file reports a placeholder date instead of failing
             if (!info.Exists) return null;

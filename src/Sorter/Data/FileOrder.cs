@@ -11,7 +11,9 @@ public enum FileSortKey
     Name,
     CreationTime,
     ModificationTime,
-    Size
+    Size,
+    /// <summary>When the photo or video was taken, see <see cref="CaptureDateReader"/>.</summary>
+    CaptureTime
 }
 
 /// <summary>Order in which the scanned files are handed out to the sessions.</summary>
