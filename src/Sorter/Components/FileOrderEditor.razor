@@ -1,0 +1,82 @@
+@using Sorter.Data;
+
+@if (Order.SortBy == FileSortKey.Default)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 pt-1">
+        <span class="text-body-secondary">Folder by folder, files in each folder by name.</span>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="() => Order.SortBy = FileSortKey.Name" data-prevent-keydown><i class="bi bi-sort-down" aria-hidden="true"></i> Different file order</button>
+    </div>
+}
+else
+{
+    <div class="border rounded p-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span>Sort by</span>
+            <select class="form-select form-select-sm w-auto" aria-label="Sort by" @bind="Order.SortBy" data-prevent-keydown>
+                <option value="@FileSortKey.Name">Name</option>
+                <option value="@FileSortKey.CreationTime">Creation date</option>
+                <option value="@FileSortKey.ModificationTime">Modification date</option>
+                <option value="@FileSortKey.Size">Size</option>
+            </select>
+            <select class="form-select form-select-sm w-auto" aria-label="Direction" @bind="Direction" data-prevent-keydown>
+                <option value="@s_ascending">@DirectionLabel(descending: false)</option>
+                <option value="@s_descending">@DirectionLabel(descending: true)</option>
+            </select>
+            <div class="form-check mb-0 ms-1">
+                <input class="form-check-input" type="checkbox" id="fileOrderGroupByFolder" @bind="Order.GroupByFolder" data-prevent-keydown>
+                <label class="form-check-label" for="fileOrderGroupByFolder">Keep files grouped by folder</label>
+            </div>
+            <button class="btn btn-outline-danger btn-sm ms-auto" @onclick="Reset" data-prevent-keydown><i class="bi bi-x-lg" aria-hidden="true"></i> Default order</button>
+        </div>
+        <p class="small text-body-secondary mb-0 mt-2">@Summary</p>
+    </div>
+}
+
+@code {
+    /// <summary>Edited in place, the owner saves it.</summary>
+    [Parameter, EditorRequired] public FileOrder Order { get; set; } = new();
+
+    // Blazor drops attributes with the value false, so the options can't carry bool values
+    private const string s_ascending = "ascending";
+    private const string s_descending = "descending";
+
+    private string Direction
+    {
+        get => Order.Descending ? s_descending : s_ascending;
+        set => Order.Descending = value == s_descending;
+    }
+
+    private string DirectionLabel(bool descending) => Order.SortBy switch
+    {
+        FileSortKey.Name => descending ? "Z to A" : "A to Z",
+        FileSortKey.Size => descending ? "largest first" : "smallest first",
+        _ => descending ? "newest first" : "oldest first"
+    };
+
+    private string Summary
+    {
+        get
+        {
+            string sortedBy = $"sorted by {KeyLabel()}, {DirectionLabel(Order.Descending)}";
+            return Order.GroupByFolder
+                ? $"Folder by folder as in the default order, the files inside each folder are {sortedBy}."
+                : $"All files are {sortedBy}, regardless of the folder they are in.";
+        }
+    }
+
+    private string KeyLabel() => Order.SortBy switch
+    {
+        FileSortKey.CreationTime => "creation date",
+        FileSortKey.ModificationTime => "modification date",
+        FileSortKey.Size => "size",
+        _ => "name"
+    };
+
+    private void Reset()
+    {
+        var defaults = new FileOrder();
+        Order.SortBy = defaults.SortBy;
+        Order.Descending = defaults.Descending;
+        Order.GroupByFolder = defaults.GroupByFolder;
+    }
+}

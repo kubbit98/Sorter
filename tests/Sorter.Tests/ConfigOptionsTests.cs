@@ -134,4 +134,24 @@ public class ConfigOptionsTests
 
         AssertSameConditions([new FilterCondition { Values = ["jpg"] }], options.GetFilterConditions());
     }
+
+    [Fact]
+    public void MissingFileOrder_IsTheDefaultOrder()
+    {
+        var order = Bind("""{"config": {"Source": "/a"}}""").GetFileOrder();
+
+        Assert.True(order.HasSameValues(new FileOrder()));
+        Assert.Equal(FileSortKey.Default, order.SortBy);
+    }
+
+    [Fact]
+    public void SavedFileOrder_IsReadBackWithSortKeyAsName()
+    {
+        var saved = new ConfigOptions { FileOrder = new FileOrder { SortBy = FileSortKey.ModificationTime, Descending = true, GroupByFolder = false } };
+
+        string json = string.Concat("{\"config\": ", JsonSerializer.Serialize(saved), "}");
+
+        Assert.Contains("\"ModificationTime\"", json);
+        Assert.True(saved.GetFileOrder().HasSameValues(Bind(json).GetFileOrder()));
+    }
 }

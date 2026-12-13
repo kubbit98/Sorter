@@ -161,6 +161,13 @@
                             <FilterConditionsEditor Rows="_filterRows" />
                         </div>
                     </div>
+                    //file order
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">File order:</label>
+                        <div class="col-sm-10">
+                            <FileOrderEditor Order="_fileOrder" />
+                        </div>
+                    </div>
                 }
                 else
                 {
@@ -193,6 +200,7 @@
     private List<string> _excludeDestinationList = new List<string>();
     private string _newExcludeDestination = String.Empty;
     private List<FilterConditionsEditor.Row> _filterRows = [];
+    private FileOrder _fileOrder = new();
     private string _unlockBoxPassword = String.Empty;
     private string _truePassword = String.Empty;
     private bool _allowRename = true;
@@ -212,6 +220,9 @@
             _filterRows = configOptions.CurrentValue.GetFilterConditions().Select(FilterConditionsEditor.Row.From).ToList();
             _truePassword = configuration.GetValue<string>("Password") ?? string.Empty;
             _allowRename = configOptions.CurrentValue.AllowRename;
+            // a copy, so editing doesn't change the options shared by the whole app
+            var fileOrder = configOptions.CurrentValue.GetFileOrder();
+            _fileOrder = new FileOrder { SortBy = fileOrder.SortBy, Descending = fileOrder.Descending, GroupByFolder = fileOrder.GroupByFolder };
             if (string.IsNullOrEmpty(_source)) _source = Path.GetFullPath(".");
             if (string.IsNullOrEmpty(_destination)) _destination = Path.GetFullPath(".");
         });
@@ -242,7 +253,8 @@
             Destination = _destination,
             ExcludeDirsDestination = _excludeDestinationList.ToArray(),
             FilterConditions = _filterRows.Select(row => row.ToCondition()).ToArray(),
-            AllowRename = _allowRename
+            AllowRename = _allowRename,
+            FileOrder = _fileOrder
         };
         try
         {

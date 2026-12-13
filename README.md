@@ -61,6 +61,21 @@ In config.json the filter is stored as `FilterConditions`, which can also be edi
 
 `Join` connects a condition with the previous one and is ignored for the first condition. Older versions used `UseWhiteListInsteadOfBlackList`, `WhiteList` and `BlackList` instead. These are still read when `FilterConditions` is missing or empty, and the next save from the configuration dialog replaces them with the equivalent condition.
 
+### File order
+
+By default the files are shown folder by folder: first the files of a folder ordered by name, then its subfolders. "Different file order" in the configuration lets you sort the files by name, creation date, modification date or size, ascending or descending:
+
+- With "Keep files grouped by folder" the folders keep the default order and only the files inside each of them are sorted.
+- Without it, all files are sorted together regardless of their folder.
+
+Files with equal values keep the default order, and files whose date or size can't be read are shown last. On file systems that don't record the creation date, the operating system reports another date instead, usually the modification date.
+
+In config.json the order is stored as `FileOrder`. `SortBy` is one of `Default`, `Name`, `CreationTime`, `ModificationTime` or `Size`:
+
+```json
+"FileOrder": { "SortBy": "ModificationTime", "Descending": true, "GroupByFolder": false }
+```
+
 ## Advanced configuration
 You can look at some deeper settings in [appsettings.json](https://github.com/kubbit98/Sorter/blob/master/src/Sorter/appsettings.json) file:
 - Logging

@@ -20,11 +20,15 @@ namespace Sorter.Data
         /// </summary>
         public FilterCondition[]? FilterConditions { get; set; }
         public bool AllowRename { get; set; } = true;
+        public FileOrder? FileOrder { get; set; }
 
         public IReadOnlyList<FilterCondition> GetFilterConditions() =>
             FilterConditions is { Length: > 0 } conditions
                 // null entries are possible in hand-edited config.json
                 ? conditions.Where(condition => condition is not null).ToArray()
                 : FileFilter.FromExtensionLists(UseWhiteListInsteadOfBlackList, WhiteList ?? [], BlackList ?? []);
+
+        /// <summary>The default order when config.json has none, e.g. written by older versions.</summary>
+        public FileOrder GetFileOrder() => FileOrder ?? new FileOrder();
     }
 }
