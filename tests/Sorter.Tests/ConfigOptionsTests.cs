@@ -154,4 +154,30 @@ public class ConfigOptionsTests
         Assert.Contains("\"ModificationTime\"", json);
         Assert.True(saved.GetFileOrder().HasSameValues(Bind(json).GetFileOrder()));
     }
+
+    [Fact]
+    public void MissingThumbnailMaxSize_IsTheDefault()
+    {
+        Assert.Equal(850, Bind("""{"config": {"Source": "/a"}}""").GetThumbnailMaxSize());
+    }
+
+    [Theory]
+    [InlineData(10, ConfigOptions.MinThumbnailMaxSize)]
+    [InlineData(-1, ConfigOptions.MinThumbnailMaxSize)]
+    [InlineData(1_000_000, ConfigOptions.MaxThumbnailMaxSize)]
+    [InlineData(2400, 2400)]
+    public void ThumbnailMaxSize_IsClampedToTheAllowedRange(int configured, int expected)
+    {
+        Assert.Equal(expected, new ConfigOptions { ThumbnailMaxSize = configured }.GetThumbnailMaxSize());
+    }
+
+    [Fact]
+    public void SavedThumbnailMaxSize_IsReadBack()
+    {
+        var saved = new ConfigOptions { ThumbnailMaxSize = 3000 };
+
+        string json = string.Concat("{\"config\": ", JsonSerializer.Serialize(saved), "}");
+
+        Assert.Equal(3000, Bind(json).GetThumbnailMaxSize());
+    }
 }

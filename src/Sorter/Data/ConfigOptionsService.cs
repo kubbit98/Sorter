@@ -98,6 +98,7 @@ namespace Sorter.Data
             if (!FilterCondition.HaveSameValues(_configOptionsMonitor.CurrentValue.GetFilterConditions(), config.GetFilterConditions())) return false;
             if (!_configOptionsMonitor.CurrentValue.AllowRename.Equals(config.AllowRename)) return false;
             if (!_configOptionsMonitor.CurrentValue.GetFileOrder().HasSameValues(config.GetFileOrder())) return false;
+            if (_configOptionsMonitor.CurrentValue.GetThumbnailMaxSize() != config.GetThumbnailMaxSize()) return false;
             return true;
         }
         public bool CheckMonitor(KeyBindsOptions config)

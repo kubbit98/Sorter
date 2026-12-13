@@ -38,12 +38,14 @@ internal sealed class FakeThumbnailGenerator : Sorter.Data.IThumbnailGenerator
     /// <summary>When set, Generate waits for it, to keep a generation in progress.</summary>
     public ManualResetEventSlim? Gate { get; set; }
     public int Calls => Volatile.Read(ref _calls);
+    public int? LastMaxSize { get; private set; }
 
     public bool CanProcess(string extension) => extension.ToLowerInvariant() is "jpg" or "heic";
 
-    public Sorter.Data.ThumbnailResult Generate(string physicalPath, string extension)
+    public Sorter.Data.ThumbnailResult Generate(string physicalPath, string extension, int maxSize)
     {
         Interlocked.Increment(ref _calls);
+        LastMaxSize = maxSize;
         Gate?.Wait(TimeSpan.FromSeconds(10));
         if (Exception != null) throw Exception;
         return Result;

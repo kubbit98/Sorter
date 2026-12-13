@@ -86,6 +86,18 @@ In config.json the order is stored as `FileOrder`. `SortBy` is one of `Default`,
 "FileOrder": { "SortBy": "ModificationTime", "Descending": true, "GroupByFolder": false }
 ```
 
+### Advanced settings
+
+The "Advanced settings" section at the bottom of the configuration dialog sets the thumbnail size: the longer side of the thumbnails in pixels, 850 by default, from 200 to 10000. Photos smaller than this size are shown as they are.
+
+**Increasing this value lowers the performance of the app**: larger thumbnails take longer to create, take more space in the temp folder and load slower, which is most noticeable with several sessions at once or over the network. It can be useful when judging RAW photos, where a small thumbnail isn't enough to tell whether the photo is sharp. The new size applies to thumbnails created after saving.
+
+In config.json it's stored as `ThumbnailMaxSize`, values outside the allowed range are clamped:
+
+```json
+"ThumbnailMaxSize": 2000
+```
+
 ## Advanced configuration
 You can look at some deeper settings in [appsettings.json](https://github.com/kubbit98/Sorter/blob/master/src/Sorter/appsettings.json) file:
 - Logging

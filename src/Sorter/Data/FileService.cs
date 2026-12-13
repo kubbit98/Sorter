@@ -86,7 +86,7 @@ namespace Sorter.Data
                 }
                 Sessions.ResetTakenFiles();
 
-                _thumbnailScheduler.Reset();
+                _thumbnailScheduler.Reset(newSettings.ThumbnailMaxSize);
                 if (newFiles.Count > 0)
                 {
                     _thumbnailScheduler.ScheduleAhead(newFiles, 0);

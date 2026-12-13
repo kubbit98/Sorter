@@ -113,6 +113,24 @@ public class ConfigOptionsServiceTests
         Assert.True(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
     }
 
+    [Fact]
+    public async Task WaitUntilApplied_ComparesThumbnailMaxSize()
+    {
+        var saved = new ConfigOptions { Source = "/a", Destination = "/b", ThumbnailMaxSize = 2000 };
+
+        Assert.False(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
+        _configMonitor.CurrentValue = new ConfigOptions { Source = "/a", Destination = "/b", ThumbnailMaxSize = 2000 };
+        Assert.True(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
+    }
+
+    [Fact]
+    public async Task WaitUntilApplied_MissingThumbnailMaxSizeEqualsDefault()
+    {
+        var saved = new ConfigOptions { Source = "/a", Destination = "/b", ThumbnailMaxSize = ConfigOptions.DefaultThumbnailMaxSize };
+
+        Assert.True(await _service.WaitUntilAppliedAsync(saved, TimeSpan.FromMilliseconds(100)));
+    }
+
     private sealed class ReloadingOptionsMonitor<T>(T stale, T reloaded) : IOptionsMonitor<T>
     {
         private int _reads;
