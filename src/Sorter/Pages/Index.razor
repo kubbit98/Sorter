@@ -332,13 +332,13 @@
             FileService.Sessions.Attach(_sessionId);
             RefreshSessionInfo();
             _storagePrefix = await FileService.GetStoragePrefix();
-            await _PSSReadStatus();
-            switch (_status)
+            // _status is set only once its data is loaded: a change in another session renders the page
+            // during the awaits below, and the session view without folders and password threw then
+            switch (await _PSSReadStatus())
             {
                 case Status.OnConstructor:
-                    _status = Status.BeforeInit;
-                    break;
                 case Status.BeforeInit:
+                    _status = Status.BeforeInit;
                     break;
                 case Status.Initialized:
                     await _PSSReadMyMediaIndexes();
@@ -355,10 +355,13 @@
                     }
                     if (_myMediaCurrentIndex + 1 < _myMediaIndexes!.Count)
                         _nextFile = await GetFileFromFileService(_myMediaIndexes![_myMediaCurrentIndex + 1].Item1, _myMediaIndexes![_myMediaCurrentIndex + 1].Item2);
+                    // a failed fetch resets the session, which clears the current file
+                    if (_currentFile != null) _status = Status.Initialized;
                     break;
                 case Status.Empty:
                     await _PSSReadMyMediaIndexes();
                     await _PSSReadMyMediaCurrentIndex();
+                    _status = Status.Empty;
                     break;
             }
             var dotNetReference = DotNetObjectReference.Create(this);
@@ -871,9 +874,9 @@
         var furthest = await ProtectedSessionStore.GetAsync<int>(_storagePrefix + s_storageMyMediaFurthestIndex);
         _myFurthestIndex = furthest.Success ? Math.Max(furthest.Value, _myMediaCurrentIndex) : _myMediaCurrentIndex;
     }
-    private async Task _PSSReadStatus()
+    private async Task<Status> _PSSReadStatus()
     {
-        _status = (await ProtectedSessionStore.GetAsync<Status>(_storagePrefix + s_storageStatus)).Value;
+        return (await ProtectedSessionStore.GetAsync<Status>(_storagePrefix + s_storageStatus)).Value;
     }
     private async Task _PSSWriteMyMediaIndexes()
     {
