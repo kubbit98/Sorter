@@ -1,6 +1,4 @@
 var dotNetObjRef;
-var listenerRegistered = false;
-var photoModal;
 var isListenForRegisterKey = false;
 function registerDNF(dotNetObject) {
     dotNetObjRef = dotNetObject;
@@ -13,15 +11,11 @@ function resetPosition() {
 }
 function loadZoom() {
     const ourElement = document.getElementById('photoModal');
-    if (null == photoModal) photoModal = ourElement;
-    else if (photoModal != ourElement) listenerRegistered = false;
-    if (!listenerRegistered) {
-        ourElement.addEventListener('hidden.bs.modal', function (e) {
-            resetPosition();
-            //console.log("hidden");
-        })
-        listenerRegistered = true;
-        //console.log("logged");
+    // the dialog is recreated after a non-photo file, and the listener itself calls loadZoom,
+    // so a missed check made the listeners double on every closing until the browser hung
+    if (null != ourElement && !ourElement.dataset.zoomListener) {
+        ourElement.dataset.zoomListener = 'true';
+        ourElement.addEventListener('hidden.bs.modal', resetPosition);
     }
     var scale = 1,
         scaleStep = 1.4,
