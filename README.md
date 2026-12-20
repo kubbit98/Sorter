@@ -162,6 +162,8 @@ HEADED=1 SLOWMO=1000 dotnet test tests/Sorter.UiTests --filter RotationTests
 
 With `HEADED=1` the browser window is shown, every action waits 400 ms (`SLOWMO` sets another delay in milliseconds) and every clicked element is outlined. Tests run one at a time.
 
+VS Code's Test Explorer runs the tests with `tests/Sorter.UiTests/headed.runsettings` (set in `.vscode/settings.json`), so the UI tests started there show the browser window; `SLOWMO` and `TRACE` can be turned on in that file.
+
 Each test is recorded. When it fails, its trace and the app's log are saved in `tests/Sorter.UiTests/TestResults/traces`; with `TRACE=1` the traces of passed tests are kept too. A trace shows every step of the test with snapshots of the page before and after it, the browser console and the network requests. Open the newest one, or a given one, with:
 
 ```

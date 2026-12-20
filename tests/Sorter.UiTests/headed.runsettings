@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Used by VS Code's Test Explorer (dotnet.unitTests.runSettingsPath in .vscode/settings.json):
+     the UI tests show the browser window. From a terminal: dotnet test tests/Sorter.UiTests -settings tests/Sorter.UiTests/headed.runsettings -->
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <HEADED>1</HEADED>
+      <!-- delay before each action in milliseconds, 400 by default -->
+      <!-- <SLOWMO>1000</SLOWMO> -->
+      <!-- keep the traces of passed tests too -->
+      <!-- <TRACE>1</TRACE> -->
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>
