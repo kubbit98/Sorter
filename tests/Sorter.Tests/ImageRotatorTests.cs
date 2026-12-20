@@ -150,26 +150,65 @@ public class ImageRotatorTests : IDisposable
         Assert.True(IsBlue(shown.Top));
     }
 
+    private static byte[] ImageData(byte[] jpeg)
+    {
+        for (int i = 2; i < jpeg.Length - 1; i++)
+            if (jpeg[i] == 0xFF && jpeg[i + 1] == 0xDA) return jpeg[i..];
+        throw new InvalidDataException("No image data");
+    }
+
     [Fact]
-    public void Jpeg_WithExifWithoutOrientation_RotatesThePixels()
+    public void Jpeg_WithExifWithoutOrientation_GetsTheTagWithoutEncodingAgain()
     {
         string path = Write("photo.jpg", MagickFormat.Jpeg, image =>
         {
             var exif = new ExifProfile();
             exif.SetValue(ExifTag.Software, "test");
+            exif.SetValue(ExifTag.Model, "camera");
+            exif.SetValue(ExifTag.ISOSpeedRatings, [(ushort)200]);
+            exif.SetValue(ExifTag.GPSLatitude, [new Rational(54, 1), new Rational(20, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLatitudeRef, "N");
             image.SetProfile(exif);
         });
         Assert.Null(ReadOrientation(path));
+        byte[] before = System.IO.File.ReadAllBytes(path);
+        Assert.Null(_rotator.GetBlockReason(path, "jpg"));
 
         _rotator.Rotate(path, "jpg", clockwise: true);
 
+        Assert.Equal(ImageData(before), ImageData(System.IO.File.ReadAllBytes(path)));
+        Assert.Equal((ushort)6, ReadOrientation(path));
         using (var image = new MagickImage(path))
         {
-            Assert.Equal((20u, 40u), (image.Width, image.Height));
-            Assert.Equal("test", image.GetExifProfile()?.GetValue(ExifTag.Software)?.Value);
+            var exif = image.GetExifProfile()!;
+            Assert.Equal("test", exif.GetValue(ExifTag.Software)?.Value);
+            Assert.Equal("camera", exif.GetValue(ExifTag.Model)?.Value);
+            Assert.Equal([(ushort)200], exif.GetValue(ExifTag.ISOSpeedRatings)?.Value!);
+            Assert.Equal("N", exif.GetValue(ExifTag.GPSLatitudeRef)?.Value);
         }
         var shown = Shown(path);
+        Assert.Equal((20u, 40u), (shown.Width, shown.Height));
         Assert.True(IsRed(shown.Top));
+
+        // the tag is there now, further turns only change it
+        long length = new FileInfo(path).Length;
+        _rotator.Rotate(path, "jpg", clockwise: true);
+        Assert.Equal(length, new FileInfo(path).Length);
+        Assert.Equal((ushort)3, ReadOrientation(path));
+    }
+
+    [Fact]
+    public void Jpeg_WithDamagedExif_IsBlocked()
+    {
+        byte[] jpeg = System.IO.File.ReadAllBytes(WriteJpeg(null));
+        byte[] segment = [0xFF, 0xE1, 0, 16, .. "Exif\0\0"u8, (byte)'X', (byte)'X', 0, 42, 0, 0, 0, 8];
+        string path = _dir.Combine("damaged.jpg");
+        System.IO.File.WriteAllBytes(path, [.. jpeg[..2], .. segment, .. jpeg[2..]]);
+        byte[] before = System.IO.File.ReadAllBytes(path);
+
+        Assert.Contains("damaged", _rotator.GetBlockReason(path, "jpg"));
+        Assert.Throws<InvalidOperationException>(() => _rotator.Rotate(path, "jpg", clockwise: true));
+        Assert.Equal(before, System.IO.File.ReadAllBytes(path));
     }
 
     [Theory]
@@ -196,6 +235,68 @@ public class ImageRotatorTests : IDisposable
         // a lossless WebP stays lossless, so it can be turned again
         Assert.Null(_rotator.GetBlockReason(path, extension));
         Assert.Equal([path], Directory.GetFiles(_dir.Path));
+    }
+
+    [Theory]
+    [InlineData(CompressionMethod.LZW)]
+    [InlineData(CompressionMethod.Zip)]
+    [InlineData(CompressionMethod.RLE)]
+    public void Tiff_KeepsItsCompression(CompressionMethod compression)
+    {
+        string path = Write("photo.tif", MagickFormat.Tiff, image => image.Settings.Compression = compression);
+
+        _rotator.Rotate(path, "tif", clockwise: true);
+
+        using var image = new MagickImage(path);
+        Assert.Equal(compression, image.Compression);
+        Assert.Equal((20u, 40u), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public void Bmp3_KeepsItsAlphaChannel()
+    {
+        string path = _dir.Combine("photo.bmp");
+        byte[] pixels = new byte[40 * 20 * 4];
+        for (int i = 0; i < 40 * 20; i++) ((byte[])[255, 0, 0, (byte)(i % 40 * 6)]).CopyTo(pixels, i * 4);
+        using (var source = new MagickImage(pixels, new PixelReadSettings(40, 20, StorageType.Char, PixelMapping.RGBA)))
+        {
+            source.Settings.SetDefine("bmp3:alpha", "true");
+            source.Write(path, MagickFormat.Bmp3);
+        }
+        long before = new FileInfo(path).Length;
+
+        _rotator.Rotate(path, "bmp", clockwise: true);
+
+        using var image = new MagickImage(path);
+        Assert.Equal(MagickFormat.Bmp3, image.Format);
+        Assert.True(image.HasAlpha);
+        Assert.Equal(before, new FileInfo(path).Length);
+        using var rotated = image.GetPixels();
+        // the left column, transparent before, is the top row now
+        Assert.Equal(0, rotated.GetPixel(10, 0).ToColor()!.A);
+        Assert.Equal(234, rotated.GetPixel(10, 39).ToColor()!.A);
+    }
+
+    [Theory]
+    // 16-bit PNG written as such, the plain PNG writer would see that 8 bits are enough for these colors
+    [InlineData("png", MagickFormat.Png48)]
+    [InlineData("tif", MagickFormat.Tiff)]
+    public void MoreThan8BitsPerColor_IsBlocked(string extension, MagickFormat format)
+    {
+        string path = Write("photo." + extension, format, image => image.Depth = 16);
+        byte[] before = System.IO.File.ReadAllBytes(path);
+
+        Assert.Contains("8 bits", _rotator.GetBlockReason(path, extension));
+        Assert.Throws<InvalidOperationException>(() => _rotator.Rotate(path, extension, clockwise: true));
+        Assert.Equal(before, System.IO.File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void JpegCompressedTiff_IsBlocked()
+    {
+        string path = Write("photo.tif", MagickFormat.Tiff, image => image.Settings.Compression = CompressionMethod.JPEG);
+
+        Assert.Contains("lossy", _rotator.GetBlockReason(path, "tif"));
     }
 
     [Fact]
