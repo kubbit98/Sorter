@@ -6,13 +6,8 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
     private ILocator SaveName => Button("Save new name");
     private string InSource(string name) => Path.Combine(App.Source, name);
 
-    // typed at a human pace: the app checks the name when a key is released and shows the result one render later,
-    // so keys sent all at once (or a paste with the mouse) can leave the save button in the state of the previous name
-    private async Task TypeNameAsync(string name)
-    {
-        await NameInput.SelectTextAsync();
-        await NameInput.PressSequentiallyAsync(name, new() { Delay = 50 });
-    }
+    // put in at once without any key, like a paste with the mouse
+    private Task PasteNameAsync(string name) => NameInput.FillAsync(name);
 
     [Fact]
     public async Task RenamingWithTheButtons_RenamesTheFileOnDisk()
@@ -20,7 +15,7 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
         await ClickAsync(Button("Rename file"));
         await Expect(NameInput).ToHaveValueAsync("01_beach");
 
-        await TypeNameAsync("beach at noon");
+        await PasteNameAsync("beach at noon");
         await ClickAsync(SaveName);
 
         await Expect(CurrentFileName).ToHaveTextAsync("beach at noon.jpg");
@@ -40,7 +35,8 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
         await Page.Keyboard.PressAsync("F2");
         await Expect(NameInput).ToBeFocusedAsync();
 
-        await TypeNameAsync("beach");
+        await NameInput.SelectTextAsync();
+        await NameInput.PressSequentiallyAsync("beach");
         await NameInput.PressAsync("Enter");
 
         await Expect(CurrentFileName).ToHaveTextAsync("beach.jpg");
@@ -51,7 +47,7 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
     public async Task Escape_CancelsRenaming()
     {
         await Page.Keyboard.PressAsync("F2");
-        await TypeNameAsync("something else");
+        await PasteNameAsync("something else");
 
         await NameInput.PressAsync("Escape");
 
@@ -64,7 +60,7 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
     public async Task NameOfAnotherFile_IsRefused()
     {
         await ClickAsync(Button("Rename file"));
-        await TypeNameAsync(Path.GetFileNameWithoutExtension(SampleFiles.SecondPhoto));
+        await PasteNameAsync(Path.GetFileNameWithoutExtension(SampleFiles.SecondPhoto));
 
         await ClickAsync(SaveName);
 
@@ -82,7 +78,7 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
     {
         await ClickAsync(Button("Rename file"));
 
-        await TypeNameAsync("beach/noon");
+        await PasteNameAsync("beach/noon");
 
         await Expect(NameInput).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bis-invalid\b"));
         await Expect(SaveName).ToBeDisabledAsync();
@@ -91,5 +87,24 @@ public class RenameTests(BrowserFixture browser) : UiTest(browser)
         await NameInput.PressAsync("Escape");
         await Expect(CurrentFileName).ToHaveTextAsync(SampleFiles.Photo);
         Assert.True(File.Exists(InSource(SampleFiles.Photo)));
+    }
+
+    [Fact]
+    public async Task PastedName_IsCheckedRightAway()
+    {
+        await ClickAsync(Button("Rename file"));
+        await Expect(SaveName).ToBeDisabledAsync();
+
+        await PasteNameAsync("beach/noon");
+        await Expect(NameInput).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bis-invalid\b"));
+        await Expect(SaveName).ToBeDisabledAsync();
+
+        await PasteNameAsync("beach at noon");
+        await Expect(NameInput).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bis-invalid\b"));
+        await Expect(SaveName).ToBeEnabledAsync();
+
+        // the current name again, there is nothing to save
+        await PasteNameAsync("01_beach");
+        await Expect(SaveName).ToBeDisabledAsync();
     }
 }

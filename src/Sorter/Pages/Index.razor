@@ -71,11 +71,11 @@
                                         @if (_password!.Equals(string.Empty) || _password.Equals(_unlockBoxPassword) || _allowRename)
                                         {
                                             <div class="col-6">
-                                                <input @ref="_fileNameInput" data-prevent-keydown aria-label="New file name" class="form-control @(_isNewFileNameCorrect ? "" : "is-invalid")" type="text" id="fileName" name="fileName" @bind="_newFileName" @bind:event="oninput" @onkeyup="StateHasChanged" @onkeydown="SaveFileNameKeyDown">
+                                                <input @ref="_fileNameInput" data-prevent-keydown aria-label="New file name" class="form-control @(IsNewFileNameCorrect ? "" : "is-invalid")" type="text" id="fileName" name="fileName" @bind="_newFileName" @bind:event="oninput" @onkeydown="SaveFileNameKeyDown">
                                                 <div class="invalid-feedback">Illegal name of file.</div>
                                             </div>
                                             <div class="col-6 d-flex align-items-center">
-                                                <button class="btn btn-success btn-circle btn-circle-xs m-1" @onclick=@SaveFileName @attributes=@_dictNewFileName aria-label="Save new name"><i class="bi bi-check" aria-hidden="true"></i></button>
+                                                <button class="btn btn-success btn-circle btn-circle-xs m-1" @onclick=@SaveFileName disabled="@(!CanSaveFileName)" aria-label="Save new name"><i class="bi bi-check" aria-hidden="true"></i></button>
                                                 <button class="btn btn-danger btn-circle btn-circle-xs m-1" @onclick=@FileNameInputClose aria-label="Cancel renaming"><i class="bi bi-ban" aria-hidden="true"></i></button>
                                             </div>
                                         }
@@ -86,21 +86,6 @@
                                     </div>
 
                                     @* @if (_password.Equals(string.Empty) || _password.Equals(_unlockBoxPassword) || _allowRename) {  } *@
-                                    @if (null != _currentFile && (string.IsNullOrWhiteSpace(_newFileName) || _currentFile.Name.Equals(_newFileName)))
-                                    {
-                                        _dictNewFileName = new Dictionary<string, object> { { "disabled", "" } };
-                                        _isNewFileNameCorrect = true;
-                                    }
-                                    else if (!FileOperations.IsValidFileName(_newFileName))
-                                    {
-                                        _dictNewFileName = new Dictionary<string, object> { { "disabled", "" } };
-                                        _isNewFileNameCorrect = false;
-                                    }
-                                    else
-                                    {
-                                        _dictNewFileName = null!;
-                                        _isNewFileNameCorrect = true;
-                                    }
                                     break;
                             }
                         }
@@ -349,8 +334,10 @@
     private Folder[]? _folders;
     private string _unlockBoxPassword = string.Empty;
     private string? _password;
-    private bool _isNewFileNameCorrect = true;
     private string _newFileName = string.Empty;
+    // computed from the name on every render, so the field and the save button match it however it was entered (e.g. pasted with the mouse)
+    private bool IsNewFileNameCorrect => string.IsNullOrWhiteSpace(_newFileName) || _currentFile?.Name == _newFileName || FileOperations.IsValidFileName(_newFileName);
+    private bool CanSaveFileName => _currentFile != null && !string.IsNullOrWhiteSpace(_newFileName) && _currentFile.Name != _newFileName && FileOperations.IsValidFileName(_newFileName);
     private bool _allowRename;
     private bool _showSideFiles = false;
     private Status _status = Status.OnConstructor;
@@ -366,7 +353,6 @@
     private Dictionary<string, object> _dictFolderDialog = new Dictionary<string, object> { { "data-bs-toggle", "modal" }, { "data-bs-target", "#folderModal" } };
     private Dictionary<string, object> _dictConfigDialog = new Dictionary<string, object> { { "data-bs-toggle", "modal" }, { "data-bs-target", "#configModal" } };
     private Dictionary<string, object> _dictKeyBindsDialog = new Dictionary<string, object> { { "data-bs-toggle", "modal" }, { "data-bs-target", "#keyBindsModal" } };
-    private Dictionary<string, object> _dictNewFileName = new Dictionary<string, object> { { "disabled", "" } };
     //private Dictionary<string, object> _dictPreventKeydown = new Dictionary<string, object> { { "data-prevent-keydown", "" } }; //add CustomButtonParameter=_dictPreventKeydown to buttonindiv to prevent key down event, not sure if useful so commented out
 
     public enum Status
@@ -880,7 +866,7 @@
         if (e.Key == "Enter")
         {
             // Enter mustn't bypass the disabled save button
-            if (!_isNewFileNameCorrect) return;
+            if (!IsNewFileNameCorrect) return;
             await SaveFileName();
             StateHasChanged();
             await JS.InvokeVoidAsync("setFocusOnElement", "mediaDiv");
