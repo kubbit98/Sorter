@@ -58,8 +58,13 @@ function loadZoom() {
         e.preventDefault();
         // horizontal scrolling (e.g. on a touchpad) used to zoom out
         if (e.deltaY === 0) return;
-        var xs = (e.offsetX - pointX) / scale,
-            ys = (e.offsetY - pointY) / scale;
+        // offsetX is in the coordinates of the already zoomed image, so the cursor is located from the
+        // screen; with the origin at 0 0 the box starts at its layout position moved by pointX
+        var rect = zoom.getBoundingClientRect(),
+            mouseX = e.clientX - rect.left + pointX,
+            mouseY = e.clientY - rect.top + pointY,
+            xs = (mouseX - pointX) / scale,
+            ys = (mouseY - pointY) / scale;
         // standard deltaY is negative when the wheel turns away from the user, the old wheelDelta was positive
         if (e.deltaY < 0) {
             scale *= scaleStep
@@ -69,8 +74,8 @@ function loadZoom() {
             scale /= scaleStep
             if (scale <= minZoom) scale = 1;
         }
-        pointX = e.offsetX - xs * scale;
-        pointY = e.offsetY - ys * scale;
+        pointX = mouseX - xs * scale;
+        pointY = mouseY - ys * scale;
         amendStartPoint();
         setTransform();
     }
