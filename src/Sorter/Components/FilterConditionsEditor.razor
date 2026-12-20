@@ -27,30 +27,59 @@
                 <select class="form-select form-select-sm w-auto" aria-label="Field" @bind="row.Field" data-prevent-keydown>
                     <option value="@FilterField.Extension">Extension</option>
                     <option value="@FilterField.Name">Name</option>
+                    <option value="@FilterField.DateTaken">Date taken</option>
+                    <option value="@FilterField.Modified">Modified</option>
                 </select>
-                <select class="form-select form-select-sm w-auto" aria-label="Operator" @bind="row.Operator" data-prevent-keydown>
-                    <option value="@FilterOperator.MatchesAny">@(row.Field == FilterField.Extension ? "is one of" : "matches any of")</option>
-                    <option value="@FilterOperator.MatchesNone">@(row.Field == FilterField.Extension ? "is none of" : "matches none of")</option>
-                </select>
-                @* a label, so clicking anywhere in the box focuses the input *@
-                <label class="tag-input form-control form-control-sm d-flex flex-wrap align-items-center gap-1">
-                    @foreach (string value in row.Values)
-                    {
-                        <span class="badge text-bg-secondary d-inline-flex align-items-center fw-normal">
-                            @(value.Length == 0 ? "no extension" : value)
-                            <button type="button" class="btn-close ms-1" @onclick="() => row.Values.Remove(value)" aria-label="Remove @value" data-prevent-keydown></button>
-                        </span>
-                    }
-                    <input class="flex-grow-1 border-0 bg-transparent" aria-label="New value"
-                           placeholder="@(row.Values.Count > 0 ? "" : row.Field == FilterField.Extension ? "e.g. jpg, png" : "e.g. *test*")"
-                           value="@row.NewValue" @oninput="e => OnValueInput(e, row)" @onkeydown="e => OnValueKeyDown(e, row)"
-                           @onfocusout="() => CommitValue(row)" data-prevent-keydown />
-                </label>
+                @if (row.IsDate)
+                {
+                    <select class="form-select form-select-sm w-auto" aria-label="Operator" @bind="row.Operator" data-prevent-keydown>
+                        <option value="@FilterOperator.Before">is before</option>
+                        <option value="@FilterOperator.From">is on or after</option>
+                        <option value="@FilterOperator.Between">is between</option>
+                    </select>
+                    <div class="date-inputs d-flex flex-wrap align-items-center gap-2">
+                        <input class="date-input form-control form-control-sm @(row.IsStartInvalid ? "is-invalid" : "")"
+                               aria-label="@(row.Operator == FilterOperator.Between ? "First date" : "Date")" placeholder="@FilterDate.Format"
+                               @bind="row.DateStart" @bind:event="oninput" data-prevent-keydown />
+                        @if (row.Operator == FilterOperator.Between)
+                        {
+                            <span>and</span>
+                            <input class="date-input form-control form-control-sm @(row.IsEndInvalid ? "is-invalid" : "")"
+                                   aria-label="Second date" placeholder="@FilterDate.Format"
+                                   @bind="row.DateEnd" @bind:event="oninput" data-prevent-keydown />
+                        }
+                    </div>
+                }
+                else
+                {
+                    <select class="form-select form-select-sm w-auto" aria-label="Operator" @bind="row.Operator" data-prevent-keydown>
+                        <option value="@FilterOperator.MatchesAny">@(row.Field == FilterField.Extension ? "is one of" : "matches any of")</option>
+                        <option value="@FilterOperator.MatchesNone">@(row.Field == FilterField.Extension ? "is none of" : "matches none of")</option>
+                    </select>
+                    @* a label, so clicking anywhere in the box focuses the input *@
+                    <label class="tag-input form-control form-control-sm d-flex flex-wrap align-items-center gap-1">
+                        @foreach (string value in row.Values)
+                        {
+                            <span class="badge text-bg-secondary d-inline-flex align-items-center fw-normal">
+                                @(value.Length == 0 ? "no extension" : value)
+                                <button type="button" class="btn-close ms-1" @onclick="() => row.Values.Remove(value)" aria-label="Remove @value" data-prevent-keydown></button>
+                            </span>
+                        }
+                        <input class="flex-grow-1 border-0 bg-transparent" aria-label="New value"
+                               placeholder="@(row.Values.Count > 0 ? "" : row.Field == FilterField.Extension ? "e.g. jpg, png" : "e.g. *test*")"
+                               value="@row.NewValue" @oninput="e => OnValueInput(e, row)" @onkeydown="e => OnValueKeyDown(e, row)"
+                               @onfocusout="() => CommitValue(row)" data-prevent-keydown />
+                    </label>
+                }
                 <div class="btn-group btn-group-sm">
                     <button class="btn btn-outline-secondary" @onclick="() => Move(index, -1)" disabled="@(index == 0)" aria-label="Move up" data-prevent-keydown><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
                     <button class="btn btn-outline-secondary" @onclick="() => Move(index, 1)" disabled="@(index == Rows.Count - 1)" aria-label="Move down" data-prevent-keydown><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
                     <button class="btn btn-outline-danger" @onclick="() => Rows.RemoveAt(index)" aria-label="Remove condition" data-prevent-keydown><i class="bi bi-trash" aria-hidden="true"></i></button>
                 </div>
+                @if (row.DateError is { } error)
+                {
+                    <div class="w-100 small text-danger" role="alert">@error</div>
+                }
             </div>
         }
     </div>
@@ -80,6 +109,11 @@
                     <li>The name includes the extension, e.g. <code>*test*</code> or <code>IMG_*.jpg</code>.</li>
                     <li>The extension <code>.</code> means files without an extension.</li>
                     <li>Enter or comma adds a value, Backspace removes the last one.</li>
+                    <li>
+                        Dates are typed as <code>2026-07-14</code> or <code>2026-07-14 18:30</code>, in local time.
+                        A date without a time means the whole day, so <em>between 2026-07-01 and 2026-07-14</em> includes 14 July.
+                    </li>
+                    <li>The date taken is found like in the <em>Date taken</em> file order, files without it use the modification date.</li>
                     <li>AND is evaluated before OR. Each box is one group and a file is listed when all conditions in at least one group are met.</li>
                 </ul>
                 <p class="mb-0">
@@ -99,27 +133,80 @@
 
     public class Row
     {
+        private FilterField _field = FilterField.Extension;
+
         public FilterJoin Join { get; set; } = FilterJoin.And;
-        public FilterField Field { get; set; } = FilterField.Extension;
+        public FilterField Field
+        {
+            get => _field;
+            set
+            {
+                // the operators of the text fields and of the dates differ
+                if (FilterCondition.IsDateField(value) != FilterCondition.IsDateField(_field)) Operator = DefaultOperator(value);
+                _field = value;
+            }
+        }
         public FilterOperator Operator { get; set; } = FilterOperator.MatchesAny;
         public List<string> Values { get; set; } = [];
         public string NewValue { get; set; } = string.Empty;
+        public string DateStart { get; set; } = string.Empty;
+        public string DateEnd { get; set; } = string.Empty;
+        /// <summary>Set after a failed save, so an empty date is marked too, not only a wrong one.</summary>
+        public bool ShowMissing { get; set; }
+
+        public bool IsDate => FilterCondition.IsDateField(Field);
+        private bool IsBetween => Operator == FilterOperator.Between;
+        public bool IsStartInvalid => IsDate && IsInvalid(DateStart);
+        public bool IsEndInvalid => IsDate && IsBetween && (IsInvalid(DateEnd) || IsEndBeforeStart);
+        /// <summary>Text fields take any values, a date condition needs valid dates in the right order.</summary>
+        public bool IsComplete => !IsDate || FilterDate.TryGetRange(Operator, DateValues, out _, out _);
+
+        public string? DateError
+        {
+            get
+            {
+                if (!IsDate) return null;
+                bool startWrong = DateStart.Trim().Length > 0 && IsStartInvalid;
+                bool endWrong = IsBetween && DateEnd.Trim().Length > 0 && IsInvalid(DateEnd);
+                if (startWrong || endWrong) return $"Type the date as {FilterDate.Format}, the time is optional.";
+                if (IsBetween && IsEndBeforeStart) return "The second date is before the first one.";
+                if (IsStartInvalid || IsEndInvalid) return IsBetween ? "Type both dates." : "Type the date.";
+                return null;
+            }
+        }
+
+        private string[] DateValues => IsBetween ? [DateStart.Trim(), DateEnd.Trim()] : [DateStart.Trim()];
+
+        private bool IsEndBeforeStart =>
+            FilterDate.TryParse(DateStart, out var start, out _) && FilterDate.TryParse(DateEnd, out _, out var end) && end <= start;
+
+        private bool IsInvalid(string text) => text.Trim().Length == 0 ? ShowMissing : !FilterDate.TryParse(text, out _, out _);
+
+        private static FilterOperator DefaultOperator(FilterField field) =>
+            FilterCondition.IsDateField(field) ? FilterOperator.Before : FilterOperator.MatchesAny;
 
         // copies, so editing doesn't change the options shared by the whole app
-        public static Row From(FilterCondition condition) => new()
+        public static Row From(FilterCondition condition)
         {
-            Join = condition.Join,
-            Field = condition.Field,
-            Operator = condition.Operator,
-            Values = (condition.Values ?? []).ToList()
-        };
+            string[] values = condition.Values ?? [];
+            var row = new Row { Join = condition.Join, Field = condition.Field, Operator = condition.Operator, Values = values.ToList() };
+            bool operatorIsForDates = condition.Operator is FilterOperator.Before or FilterOperator.From or FilterOperator.Between;
+            // a hand edited config.json may mix them up, the editor has no option to show such an operator
+            if (operatorIsForDates != row.IsDate) row.Operator = DefaultOperator(row.Field);
+            if (row.IsDate)
+            {
+                row.DateStart = values.ElementAtOrDefault(0) ?? string.Empty;
+                row.DateEnd = values.ElementAtOrDefault(1) ?? string.Empty;
+            }
+            return row;
+        }
 
         public FilterCondition ToCondition() => new()
         {
             Join = Join,
             Field = Field,
             Operator = Operator,
-            Values = Values.ToArray()
+            Values = IsDate ? DateValues : Values.ToArray()
         };
     }
 

@@ -290,6 +290,12 @@
             toastService.ShowError("Destination path is invalid");
             return;
         }
+        if (_filterRows.Any(row => !row.IsComplete))
+        {
+            _filterRows.ForEach(row => row.ShowMissing = true);
+            toastService.ShowError("Fix the dates in the file filter");
+            return;
+        }
         if (_thumbnailMaxSize < ConfigOptions.MinThumbnailMaxSize || _thumbnailMaxSize > ConfigOptions.MaxThumbnailMaxSize)
         {
             _advancedVisible = true;

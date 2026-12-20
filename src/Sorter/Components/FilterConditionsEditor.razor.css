@@ -28,3 +28,7 @@
     z-index: 1060;
     width: min(34rem, 100%);
 }
+
+.date-input {
+    width: 12rem;
+}

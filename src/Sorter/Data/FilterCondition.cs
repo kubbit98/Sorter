@@ -16,19 +16,29 @@ public enum FilterField
 {
     Extension,
     /// <summary>Full file name including the extension, without the directory.</summary>
-    Name
+    Name,
+    /// <summary>When the photo or video was taken, see <see cref="CaptureDateReader"/>.</summary>
+    DateTaken,
+    Modified
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<FilterOperator>))]
 public enum FilterOperator
 {
     MatchesAny,
-    MatchesNone
+    MatchesNone,
+    Before,
+    /// <summary>On or after the date.</summary>
+    From,
+    /// <summary>Both dates included.</summary>
+    Between
 }
 
 /// <summary>
-/// One row of the file filter, e.g. "Name MatchesNone [*test*]".
-/// Values are glob patterns ('*' and '?'), compared ignoring case.
+/// One row of the file filter, e.g. "Name MatchesNone [*test*]" or "DateTaken Between [2026-07-01, 2026-07-14]".
+/// Values of the name and the extension are glob patterns ('*' and '?'), compared ignoring case,
+/// values of the dates are described in <see cref="FilterDate"/>. A condition whose operator doesn't
+/// suit its field, or whose dates are invalid, is never met.
 /// </summary>
 public class FilterCondition
 {
@@ -38,9 +48,17 @@ public class FilterCondition
     public FilterOperator Operator { get; set; } = FilterOperator.MatchesAny;
     public string[] Values { get; set; } = [];
 
-    public bool IsMetBy(string fileName, string extension)
+    public static bool IsDateField(FilterField field) => field is FilterField.DateTaken or FilterField.Modified;
+
+    public bool IsMetBy(FilterSubject file)
     {
-        string text = Field == FilterField.Extension ? extension : fileName;
+        if (IsDateField(Field))
+        {
+            DateTime? date = Field == FilterField.DateTaken ? file.DateTaken : file.Modified;
+            return date is { } value && FilterDate.TryGetRange(Operator, Values, out var start, out var end) && start <= value && value < end;
+        }
+        if (Operator is not (FilterOperator.MatchesAny or FilterOperator.MatchesNone)) return false;
+        string text = Field == FilterField.Extension ? file.Extension : file.FileName;
         // null when config.json contains e.g. "Values": null
         bool matchesAny = (Values ?? []).Any(value => GlobMatches(Normalize(value), text));
         return Operator == FilterOperator.MatchesAny ? matchesAny : !matchesAny;

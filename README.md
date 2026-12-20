@@ -50,16 +50,23 @@ The file filter is optional. Without conditions all files from the source are li
 
 For example, `Extension is none of txt` OR `Name matches any of README*` lists everything except text files, but keeps the README files.
 
+A condition can also check the date taken or the modification date. It is before, on or after, or between the typed dates, given as `2026-07-14`, `2026-07-14 18:30` or `2026-07-14 18:30:15` in local time:
+
+- A value covers the whole day, minute or second it names, so `Date taken is between 2026-07-01 and 2026-07-14` includes 14 July and `is before 2026-07-14` excludes it.
+- The date taken is found as in the "Date taken" file order (see below), so files without it use the modification date.
+- Date conditions open every file, which makes the scan of a large source noticeably slower. Placing a name or extension condition before them in the same group helps, the dates of files that already failed it aren't read.
+
 In config.json the filter is stored as `FilterConditions`, which can also be edited by hand:
 
 ```json
 "FilterConditions": [
   { "Join": "And", "Field": "Extension", "Operator": "MatchesNone", "Values": ["txt"] },
-  { "Join": "Or", "Field": "Name", "Operator": "MatchesAny", "Values": ["README*"] }
+  { "Join": "Or", "Field": "Name", "Operator": "MatchesAny", "Values": ["README*"] },
+  { "Join": "And", "Field": "DateTaken", "Operator": "Between", "Values": ["2026-07-01", "2026-07-14 18:30"] }
 ]
 ```
 
-`Join` connects a condition with the previous one and is ignored for the first condition. Older versions used `UseWhiteListInsteadOfBlackList`, `WhiteList` and `BlackList` instead. These are still read when `FilterConditions` is missing or empty, and the next save from the configuration dialog replaces them with the equivalent condition.
+`Join` connects a condition with the previous one and is ignored for the first condition. `Field` is one of `Extension`, `Name`, `DateTaken` or `Modified`. The text fields take `MatchesAny` or `MatchesNone`, the dates `Before`, `From` (on or after) or `Between` with two values. A date condition with another operator or with invalid dates is never met. Older versions used `UseWhiteListInsteadOfBlackList`, `WhiteList` and `BlackList` instead. These are still read when `FilterConditions` is missing or empty, and the next save from the configuration dialog replaces them with the equivalent condition.
 
 ### File order
 

@@ -73,6 +73,26 @@ public class FileScannerTests : IDisposable
         Assert.Equal(["b.txt"], ScanNames(Dir("src"), filter: new FileFilter(FileFilter.FromExtensionLists(false, [], ["mp4"]))));
     }
 
+    [Fact]
+    public void DateFilter_IsApplied_AndKeepsTheOrder()
+    {
+        // read in parallel, many files make a lost order likely to show
+        var expected = new List<string>();
+        for (int i = 0; i < 200; i++)
+        {
+            string day = i % 2 == 0 ? "20260705" : "20250705";
+            string name = $"IMG_{day}_{i:D6}.txt";
+            _root.CreateFile($"src/{name}");
+            if (i % 2 == 0) expected.Add(name);
+        }
+        _root.CreateFile("src/sub/IMG_20260706_000000.txt");
+        _root.CreateFile("src/sub/IMG_20250706_000000.txt");
+        expected.Add("IMG_20260706_000000.txt");
+        var filter = new FileFilter([new FilterCondition { Field = FilterField.DateTaken, Operator = FilterOperator.From, Values = ["2026-01-01"] }]);
+
+        Assert.Equal(expected, ScanNames(Dir("src"), filter: filter));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
