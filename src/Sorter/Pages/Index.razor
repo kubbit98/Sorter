@@ -56,8 +56,8 @@
                             @switch (_fileNameInputStatus)
                             {
                                 case FileNameInputStatus.Closed:
-                                    @_currentFile.OnlyPath
-                                    <strong>@_currentFile.NameWithExtension</strong>
+                                    @* separate boxes, so a long file name moves to the next line whole instead of breaking the folder path at a space *@
+                                    <span class="d-inline-block">@_currentFile.OnlyPath</span><strong class="d-inline-block">@_currentFile.NameWithExtension</strong>
                                     @if (_password!.Equals(string.Empty) || _password.Equals(_unlockBoxPassword) || _allowRename)
                                     {
                                         <button class="btn btn-info btn-circle btn-circle-xs ms-1" @onclick=@FileNameInputOpen aria-label="Rename file"><i class="bi bi-pencil" aria-hidden="true"></i></button>
