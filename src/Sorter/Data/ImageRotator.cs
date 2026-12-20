@@ -68,7 +68,7 @@ public class ImageRotator
     private static string? GetJpegBlockReason(string physicalPath)
     {
         JpegExif exif;
-        using (var stream = new FileStream(physicalPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var stream = SharedFile.OpenRead(physicalPath))
         {
             exif = FindExif(stream);
         }
@@ -334,7 +334,7 @@ public class ImageRotator
 
     private static (bool Animated, bool Lossless) ReadWebPKind(string physicalPath)
     {
-        using var stream = new FileStream(physicalPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var stream = SharedFile.OpenRead(physicalPath);
         Span<byte> header = stackalloc byte[12];
         stream.ReadExactly(header);
         if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..].SequenceEqual("WEBP"u8)) throw new InvalidDataException("Not a WebP file");

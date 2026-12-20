@@ -17,6 +17,50 @@ public class MovingTests(BrowserFixture browser) : UiTest(browser)
         await Expect(Toasts).ToHaveCountAsync(0);
     }
 
+    // a player removed from the page kept downloading its file, and on Windows a file being sent can't be moved
+    [Fact]
+    public async Task MovingAVideo_StopsItsDownload()
+    {
+        await GoToFileAsync(SampleFiles.SmallPhoto);
+        string url = App.Url + "/src/" + SampleFiles.Video;
+        bool moving = false;
+        var aborted = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // the player is loaded once more after it's shown, which aborts its first request
+        Page.RequestFailed += (_, request) => { if (moving && request.Url == url) aborted.TrySetResult(request.Failure); };
+        // as slow as a large video is on a fast connection, so the download is still going when the file is moved;
+        // only the video, a slow connection to Blazor would slow the clicks down
+        var cdp = await Page.Context.NewCDPSessionAsync(Page);
+        await cdp.SendAsync("Network.enable");
+        await cdp.SendAsync("Network.emulateNetworkConditionsByRule", new Dictionary<string, object>
+        {
+            ["offline"] = false,
+            ["matchedNetworkConditions"] = new[]
+            {
+                new Dictionary<string, object> { ["urlPattern"] = url, ["latency"] = 0, ["downloadThroughput"] = 1000, ["uploadThroughput"] = -1 },
+            },
+        });
+
+        await StepAsync("Show the video", async () =>
+        {
+            var response = Page.WaitForResponseAsync(url, new() { Timeout = 10000 });
+            await ClickAsync(Button("Next"));
+            await Expect(CurrentFileName).ToHaveTextAsync(SampleFiles.Video);
+            await response;
+            // NETWORK_LOADING
+            Assert.Equal(2, await Page.EvaluateAsync<int>("() => document.getElementById('videoTagId').networkState"));
+        });
+        await StepAsync("Move it", async () =>
+        {
+            moving = true;
+            await ClickAsync(Button("A"));
+            await Expect(CurrentFileName).ToHaveTextAsync(SampleFiles.Heic);
+            Assert.Equal("net::ERR_ABORTED", await aborted.Task.WaitAsync(TimeSpan.FromSeconds(3)));
+        });
+
+        await WaitForFileAsync(InFolder("A", SampleFiles.Video));
+        await Expect(Toasts).ToHaveCountAsync(0);
+    }
+
     [Fact]
     public async Task GoingBackToAMovedFile_LetsItBeMovedSomewhereElse()
     {

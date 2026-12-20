@@ -978,6 +978,7 @@
             return;
         }
         var oldFile = _currentFile;
+        if (oldFile.FileType is File.FileTypeEnum.Video or File.FileTypeEnum.Audio) await JS.InvokeVoidAsync("releaseMedia");
         await Next();
         await Task.Delay(MOVE_FILE_TIME_DELAY);
         try

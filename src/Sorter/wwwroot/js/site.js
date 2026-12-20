@@ -127,6 +127,17 @@ function pauseOrPlayAudio() {
         audio.paused ? audio.play() : audio.pause();
     }
 }
+// a removed player kept downloading its file, so the server kept it open; the source elements stay for Blazor,
+// which sets the address of the next file on them
+function releaseMedia() {
+    ["videoTagId", "audioTagId"].forEach(function (id) {
+        var media = document.getElementById(id);
+        if (null == media) return;
+        media.pause();
+        media.querySelectorAll("source").forEach(function (source) { source.removeAttribute("src"); });
+        media.load();
+    });
+}
 function unLoadVideo() {
     var video = document.getElementById("videoTagId");
     if (null != video) {

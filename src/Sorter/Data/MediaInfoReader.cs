@@ -24,7 +24,9 @@ public static partial class MediaInfoReader
         IReadOnlyList<MetadataExtractor.Directory> directories;
         try
         {
-            directories = ImageMetadataReader.ReadMetadata(physicalPath);
+            // the file may be moved while it's read, the shown file is read in the background
+            using var stream = SharedFile.OpenRead(physicalPath);
+            directories = ImageMetadataReader.ReadMetadata(stream, fileName);
         }
         // unknown formats and damaged files throw various exceptions
         catch (Exception)

@@ -31,7 +31,8 @@ public static partial class CaptureDateReader
         IReadOnlyList<MetadataExtractor.Directory> directories;
         try
         {
-            directories = ImageMetadataReader.ReadMetadata(physicalPath);
+            using var stream = SharedFile.OpenRead(physicalPath);
+            directories = ImageMetadataReader.ReadMetadata(stream, Path.GetFileName(physicalPath));
         }
         // unknown formats and damaged files throw various exceptions, the next source is used then
         catch (Exception)
