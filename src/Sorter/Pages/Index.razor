@@ -47,7 +47,7 @@
     case Status.Initialized:
         <div class="row vh-100 py-3">
             @* Column with all buttons *@
-            <div class="@(_showSideFiles ? "col-sm-2" : "col-sm-3") overflow-auto text-break" style="max-height: 97vh; transition: all 0.3s ease;" id="controlColumn">
+            <div class="@(_showSideFiles ? "col-sm-2" : "col-sm-3") overflow-auto text-break d-flex flex-column" style="max-height: 97vh; transition: all 0.3s ease;" id="controlColumn">
                 @*name*@
                 <div class="row mb-3" style="min-height: 100px;">
                     <p>
@@ -174,6 +174,39 @@
                         <ButtonInDiv DivCssClass="col d-grid my-1 px-1" ButtonCssClass="btn btn-primary overflow-hidden" ButtonName="@_folders[k].DisplayName" ButtonOnClickTask="async () => await MoveFile(_folders[k].Path)" Title="@_folders[k].Path" />
                     }
                 </div>
+
+                @*details, pinned to the bottom, so they never move the folder buttons*@
+                @if (_mediaInfo != null)
+                {
+                    <div class="mt-auto small text-body-secondary" id="mediaInfo" aria-label="File details">
+                        <div>@_mediaInfo.Summary</div>
+                        @if (_mediaInfo.Taken is DateTime taken)
+                        {
+                            <div>Taken @MediaInfo.FormatDate(taken)</div>
+                        }
+                        <div>Modified @MediaInfo.FormatDate(_mediaInfo.Modified)</div>
+                        @if (_mediaInfo.Camera != null)
+                        {
+                            <div>@_mediaInfo.Camera</div>
+                        }
+                        @if (_mediaInfo.Lens != null)
+                        {
+                            <div>@_mediaInfo.Lens</div>
+                        }
+                        @if (_mediaInfo.Exposure != null)
+                        {
+                            <div>@_mediaInfo.Exposure</div>
+                        }
+                        @if (_mediaInfo.MapUrl != null)
+                        {
+                            <div>
+                                <a href="@_mediaInfo.MapUrl" target="_blank" rel="noopener noreferrer" class="link-secondary" title="Show on OpenStreetMap" data-prevent-keydown>
+                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> @_mediaInfo.LocationText
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
             @* Column with media*@
             <div class="@(_showSideFiles ? "col-sm-8" : "col-sm-9")" style="max-height: 97vh; align-items: center; display: flex; transition: all 0.3s ease;" tabindex="-1" id="mediaDiv">
@@ -310,7 +343,8 @@
     private File? _nextFile;
     private bool _isChangingFile = false;
     private bool _isRotating;
-    private File? _rotationCheckedFile;
+    private File? _detailsCheckedFile;
+    private MediaInfo? _mediaInfo;
     private string? _rotationBlockReason;
     private Folder[]? _folders;
     private string _unlockBoxPassword = string.Empty;
@@ -389,18 +423,28 @@
             await JS.InvokeVoidAsync("registerDNF", dotNetReference);
         }
         if (firstRender) StateHasChanged();
-        await RefreshRotationBlockReason();
+        await RefreshFileDetails();
     }
-    // checked after rendering, because GIF and WebP files are read for it
-    private async Task RefreshRotationBlockReason()
+    // read after rendering, both need the file: GIF and WebP files are read for the rotation, all for the details
+    private async Task RefreshFileDetails()
     {
         var file = _currentFile;
-        if (ReferenceEquals(file, _rotationCheckedFile)) return;
-        _rotationCheckedFile = file;
-        if (file?.FileType != File.FileTypeEnum.Photo) return;
-        string? reason = await Task.Run(() => FileService.GetRotationBlockReason(file));
-        if (!ReferenceEquals(file, _currentFile) || reason == _rotationBlockReason) return;
+        if (ReferenceEquals(file, _detailsCheckedFile)) return;
+        _detailsCheckedFile = file;
+        if (file == null) return;
+        string? reason = null;
+        MediaInfo? info = null;
+        try
+        {
+            (reason, info) = await Task.Run(() => (
+                file.FileType == File.FileTypeEnum.Photo ? FileService.GetRotationBlockReason(file) : null,
+                FileService.GetMediaInfo(file)));
+        }
+        // e.g. the file was moved by another session meanwhile, the page mustn't break for missing details
+        catch (Exception) { }
+        if (!ReferenceEquals(file, _currentFile)) return;
         _rotationBlockReason = reason;
+        _mediaInfo = info;
         StateHasChanged();
     }
     private async Task RotateCurrentFile(bool clockwise)

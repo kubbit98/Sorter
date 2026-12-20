@@ -38,8 +38,11 @@ public static partial class CaptureDateReader
         {
             return null;
         }
-        return FromExif(directories) ?? FromXmp(directories) ?? FromQuickTime(directories);
+        return FromDirectories(directories);
     }
+
+    internal static DateTime? FromDirectories(IReadOnlyList<MetadataExtractor.Directory> directories) =>
+        FromExif(directories) ?? FromXmp(directories) ?? FromQuickTime(directories);
 
     private static DateTime? FromExif(IReadOnlyList<MetadataExtractor.Directory> directories)
     {

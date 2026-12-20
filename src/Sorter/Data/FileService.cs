@@ -211,6 +211,10 @@ namespace Sorter.Data
             file.PhysicalPath = newPath;
             lock (_stateLock) currentFiles[index].PhysicalPath = newPath;
         }
+        public MediaInfo? GetMediaInfo(File file)
+        {
+            return MediaInfoReader.Read(file.PhysicalPath, file.NameWithExtension, file.FileType);
+        }
         public string? GetRotationBlockReason(File file)
         {
             return _imageRotator.GetBlockReason(file.PhysicalPath, file.Extension);

@@ -11,6 +11,8 @@ The application supports keyboard shortcuts. Once the application is initialized
 
 Photos with a wrong orientation can be rotated by 90 degrees with the buttons under Back and Next. The change is saved in the file right away, whether it's moved afterwards or not, and its modification date is kept. JPEG photos only get their EXIF orientation changed, so they don't lose any quality; PNG, BMP, TIFF, GIF and lossless WebP files are saved again with rotated pixels, which is lossless too. HEIC/HEIF, AVIF, lossy WebP, animations and RAW files can't be rotated, they would lose quality or can't be saved.
 
+The bottom left corner shows details of the current file: its size and modification date, the resolution of photos and videos, the length of videos and recordings, and, when the file has them, the date taken, the camera and lens, the exposure and the GPS location. The location links to OpenStreetMap; nothing is sent anywhere unless you click it.
+
 ## Supported media types
 - Photos: jpg, jpeg, jfif, jpe, png, gif, webp, apng, avif, bmp, heic, heif, hif and svg. HEIC/HEIF and BMP are converted for display (to JPG and PNG), because browsers can't show HEIF and only some BMP variants. Thumbnails and conversions are made with [ImageMagick](https://imagemagick.org) (through Magick.NET), restricted to these formats.
 - Videos: mp4, m4v, mov, qt and webm
