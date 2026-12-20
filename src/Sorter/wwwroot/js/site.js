@@ -18,14 +18,30 @@ function loadZoom() {
         ourElement.addEventListener('hidden.bs.modal', resetPosition);
     }
     var scale = 1,
+        // per mouse wheel notch, which scrolls about 100 px
         scaleStep = 1.4,
         minZoom = 1,
-        maxZoom = 5,
+        // the most of the photo's own pixels, so even a large photo can be checked for sharpness
+        maxPixelZoom = 2,
+        // photos smaller than the dialog are already enlarged when fitted, they still can be zoomed in this much
+        minMaxZoom = 2,
         panning = false,
         pointX = 0,
         pointY = 0,
         start = { x: 0, y: 0 },
         zoom = document.getElementById("zoom");
+    // relative to the photo fitted in the dialog, which the scale is relative to as well
+    function maxZoom() {
+        var img = zoom.querySelector('img');
+        if (!img || !img.naturalWidth || !img.clientWidth) return minMaxZoom;
+        return Math.max(minMaxZoom, maxPixelZoom * img.naturalWidth / img.clientWidth);
+    }
+    // in pixels: Firefox may report lines or pages
+    function wheelPixels(e) {
+        if (e.deltaMode === 1) return e.deltaY * 33;
+        if (e.deltaMode === 2) return e.deltaY * zoom.clientHeight;
+        return e.deltaY;
+    }
     function setTransform() {
         zoom.style.transform = "translate(" + pointX + "px, " + pointY + "px) scale(" + scale + ")";
     }
@@ -76,16 +92,11 @@ function loadZoom() {
             mouseY = e.clientY - rect.top + pointY,
             xs = (mouseX - pointX) / scale,
             ys = (mouseY - pointY) / scale;
-        // standard deltaY is negative when the wheel turns away from the user, the old wheelDelta was positive
-        if (e.deltaY < 0) {
-            scale *= scaleStep
-            if (scale >= maxZoom) scale = maxZoom;
-        }
-        else {
-            scale /= scaleStep
-            // dividing back can leave 1.0000000000000002, which wouldn't count as not zoomed
-            if (scale <= minZoom + 1e-9) scale = minZoom;
-        }
+        // by the scrolled distance: a step per event made a touchpad, which sends many small ones, jump to the limit;
+        // deltaY is negative when the wheel turns away from the user
+        scale = Math.min(maxZoom(), scale * Math.pow(scaleStep, -wheelPixels(e) / 100));
+        // zooming back out can leave 1.0000000000000002, which wouldn't count as not zoomed
+        if (scale <= minZoom + 1e-9) scale = minZoom;
         pointX = mouseX - xs * scale;
         pointY = mouseY - ys * scale;
         amendStartPoint();
