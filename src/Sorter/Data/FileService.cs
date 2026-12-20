@@ -26,6 +26,7 @@ namespace Sorter.Data
         private readonly ThumbnailScheduler _thumbnailScheduler;
         private readonly FileScanner _fileScanner;
         private readonly FileOperations _fileOperations;
+        private readonly ImageRotator _imageRotator;
         private readonly string password;
 
         // the first file is shown right after initialization, a stuck decoder mustn't block the session though
@@ -44,8 +45,9 @@ namespace Sorter.Data
 
         public SessionRegistry Sessions { get; } = new();
 
-        public FileService(IConfiguration configuration, IOptionsMonitor<ConfigOptions> options, IOptionsMonitor<KeyBindsOptions> keyOptions, ConfigOptionsService configOptionsService, ILogger<FileService> logger, ThumbnailScheduler thumbnailScheduler, FileScanner fileScanner, FileOperations fileOperations)
+        public FileService(IConfiguration configuration, IOptionsMonitor<ConfigOptions> options, IOptionsMonitor<KeyBindsOptions> keyOptions, ConfigOptionsService configOptionsService, ILogger<FileService> logger, ThumbnailScheduler thumbnailScheduler, FileScanner fileScanner, FileOperations fileOperations, ImageRotator imageRotator)
         {
+            _imageRotator = imageRotator;
             _fileOperations = fileOperations;
             _fileScanner = fileScanner;
             _thumbnailScheduler = thumbnailScheduler;
@@ -150,6 +152,7 @@ namespace Sorter.Data
                 if (index < 0 || index >= files.Count) return null;
                 File file = (File)files[index].Clone();
                 file.Path = urlBuilder.GetUrl(file.PhysicalPath);
+                if (file.ContentVersion > 0) file.Path += "?v=" + file.ContentVersion;
                 file.FIndex = index;
                 return file;
             }
@@ -207,6 +210,35 @@ namespace Sorter.Data
             string newPath = _fileOperations.Move(file.PhysicalPath, destiny);
             file.PhysicalPath = newPath;
             lock (_stateLock) currentFiles[index].PhysicalPath = newPath;
+        }
+        public string? GetRotationBlockReason(File file)
+        {
+            return _imageRotator.GetBlockReason(file.PhysicalPath, file.Extension);
+        }
+        /// <summary>Rotates the photo by 90 degrees in its file and waits for its new thumbnail.</summary>
+        public async Task RotateFile(File file, bool clockwise)
+        {
+            int index = file.FIndex!.Value;
+            File sessionFile;
+            lock (_stateLock)
+            {
+                sessionFile = files[index];
+                if (sessionFile.Name != file.Name) throw new InvalidOperationException("The file index has changed, you need to reload session");
+            }
+            // the thumbnail is made from the file, it mustn't be read while the file is written
+            await _thumbnailScheduler.WaitFor(sessionFile);
+            string physicalPath = sessionFile.PhysicalPath;
+            try
+            {
+                await Task.Run(() => _imageRotator.Rotate(physicalPath, sessionFile.Extension, clockwise));
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "File {FilePath} cannot be rotated", physicalPath);
+                throw;
+            }
+            lock (_stateLock) sessionFile.ContentVersion++;
+            await Task.WhenAny(_thumbnailScheduler.Recreate(sessionFile), Task.Delay(s_firstThumbnailTimeout));
         }
         public string GetTextFileContent(File file)
         {

@@ -149,6 +149,23 @@
                     </div>
                 </div>
 
+                @* hidden instead of left out for other files, so the folder buttons below never move;
+                   a disabled button gets no mouse events, the reason is shown by the row under it *@
+                <div class="row mb-3 @(_currentFile?.FileType == File.FileTypeEnum.Photo ? "" : "invisible")" title="@_rotationBlockReason">
+                    <div class="col d-grid">
+                        <button class="btn btn-outline-secondary" @onclick="() => RotateCurrentFile(false)" disabled="@(_rotationBlockReason != null || _isRotating)"
+                                title="@(_rotationBlockReason == null ? "Rotate 90° counterclockwise" : null)" aria-label="Rotate 90° counterclockwise">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="col d-grid">
+                        <button class="btn btn-outline-secondary" @onclick="() => RotateCurrentFile(true)" disabled="@(_rotationBlockReason != null || _isRotating)"
+                                title="@(_rotationBlockReason == null ? "Rotate 90° clockwise" : null)" aria-label="Rotate 90° clockwise">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
                 @*folders*@
                 <div class="row mb-3">
                     @for (int i = 0; i < _folders!.Length; i++)
@@ -291,6 +308,9 @@
     private File? _previousFile;
     private File? _nextFile;
     private bool _isChangingFile = false;
+    private bool _isRotating;
+    private File? _rotationCheckedFile;
+    private string? _rotationBlockReason;
     private Folder[]? _folders;
     private string _unlockBoxPassword = string.Empty;
     private string? _password;
@@ -368,6 +388,43 @@
             await JS.InvokeVoidAsync("registerDNF", dotNetReference);
         }
         if (firstRender) StateHasChanged();
+        await RefreshRotationBlockReason();
+    }
+    // checked after rendering, because GIF and WebP files are read for it
+    private async Task RefreshRotationBlockReason()
+    {
+        var file = _currentFile;
+        if (ReferenceEquals(file, _rotationCheckedFile)) return;
+        _rotationCheckedFile = file;
+        if (file?.FileType != File.FileTypeEnum.Photo) return;
+        string? reason = await Task.Run(() => FileService.GetRotationBlockReason(file));
+        if (!ReferenceEquals(file, _currentFile) || reason == _rotationBlockReason) return;
+        _rotationBlockReason = reason;
+        StateHasChanged();
+    }
+    private async Task RotateCurrentFile(bool clockwise)
+    {
+        if (_currentFile == null || _isChangingFile) return;
+        _isChangingFile = _isRotating = true;
+        try
+        {
+            await FileService.RotateFile(_currentFile, clockwise);
+            // fetched again for the new thumbnail and the URL that bypasses the browser cache
+            _currentFile = await GetFileFromFileService(_currentFile.FIndex!.Value, _currentFile.Name);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            toastService.ShowError($"Can't rotate the file: {e.Message}");
+        }
+        catch (Exception)
+        {
+            toastService.ShowError("Can't rotate the file, check logs in console");
+        }
+        finally
+        {
+            _isChangingFile = _isRotating = false;
+        }
+        StateHasChanged();
     }
     private void OnSessionsChanged()
     {

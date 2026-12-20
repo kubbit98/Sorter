@@ -39,6 +39,20 @@ public class ThumbnailScheduler(IThumbnailGenerator generator, ILogger<Thumbnail
         _tasks.Clear();
     }
 
+    /// <summary>Completes when the thumbnail being created for the file is done, right away when there's none.</summary>
+    public Task WaitFor(File file) => _tasks.TryGetValue(file, out var task) ? task.Value : Task.CompletedTask;
+
+    /// <summary>Drops the thumbnail of a changed file and creates a new one.</summary>
+    public Task Recreate(File file)
+    {
+        // reset before the task is removed, otherwise a Schedule in between would find the old state and skip the file
+        file.ThumbnailPath = null;
+        file.ConvertedPath = null;
+        file.IsThumbnailExist = File.ThumbnailEnum.Unknown;
+        _tasks.TryRemove(file, out _);
+        return Schedule(file);
+    }
+
     internal bool IsScheduled(File file) => _tasks.ContainsKey(file);
 
     public void CreateThumbnail(File file)

@@ -9,6 +9,8 @@ Ready-to-run packages are available for Windows (x64) and Linux (x64). macOS isn
 
 The application supports keyboard shortcuts. Once the application is initialized, the a-z and 0-9 keys can be dynamically assigned to a folder in the settings, the spacebar opens or closes the photo zoom mode, the right and left arrows go forward and backward, and the F2 function key focuses the field to rename a file (you can then exit with ESC, or save with Enter).
 
+Photos with a wrong orientation can be rotated by 90 degrees with the buttons under Back and Next. The change is saved in the file right away, whether it's moved afterwards or not, and its modification date is kept. JPEG photos only get their EXIF orientation changed, so they don't lose any quality; PNG, BMP, TIFF, GIF and lossless WebP files are saved again with rotated pixels, which is lossless too. HEIC/HEIF, AVIF, lossy WebP, animations and RAW files can't be rotated, they would lose quality or can't be saved.
+
 ## Supported media types
 - Photos: jpg, jpeg, jfif, jpe, png, gif, webp, apng, avif, bmp, heic, heif, hif and svg. HEIC/HEIF and BMP are converted for display (to JPG and PNG), because browsers can't show HEIF and only some BMP variants. Thumbnails and conversions are made with [ImageMagick](https://imagemagick.org) (through Magick.NET), restricted to these formats.
 - Videos: mp4, m4v, mov, qt and webm

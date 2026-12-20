@@ -38,7 +38,7 @@ public class FileServiceTests : IDisposable
             keyBindsMonitor,
             configuration);
         return new FileService(configuration, optionsMonitor, keyBindsMonitor, configOptionsService,
-            _logger, new ThumbnailScheduler(_thumbnailGenerator, NullLogger<ThumbnailScheduler>.Instance), new FileScanner(NullLogger<FileScanner>.Instance), new FileOperations(NullLogger<FileOperations>.Instance));
+            _logger, new ThumbnailScheduler(_thumbnailGenerator, NullLogger<ThumbnailScheduler>.Instance), new FileScanner(NullLogger<FileScanner>.Instance), new FileOperations(NullLogger<FileOperations>.Instance), new ImageRotator(NullLogger<ImageRotator>.Instance));
     }
 
     private async Task<FileService> CreateInitializedServiceAsync(Action<ConfigOptions>? configure = null)
@@ -272,6 +272,37 @@ public class FileServiceTests : IDisposable
         service.MoveFile(file, target);
         Assert.True(service.IsInDirectory(file, target));
         Assert.False(service.IsInDirectory(file, _source));
+    }
+
+    [Fact]
+    public async Task RotateFile_ChangesTheFileAndRecreatesTheThumbnail()
+    {
+        TestImages.Create(Path.Combine(_source, "a.jpg"), 40, 20, exifOrientation: 1, format: "jpg");
+        _thumbnailGenerator.Result = new ThumbnailResult(_root.Combine("thumb.jpg"), null);
+        var service = await CreateInitializedServiceAsync();
+        var file = service.GetFileAtIndex(0)!;
+        int callsBefore = _thumbnailGenerator.Calls;
+
+        await service.RotateFile(file, clockwise: true);
+
+        var rotated = service.GetFileAtIndex(0)!;
+        Assert.Equal("/src/a.jpg?v=1", rotated.Path);
+        Assert.Equal(callsBefore + 1, _thumbnailGenerator.Calls);
+        Assert.Equal(SorterFile.ThumbnailEnum.Exists, rotated.IsThumbnailExist);
+        using var image = new ImageMagick.MagickImage(rotated.PhysicalPath);
+        Assert.Equal((ushort)6, image.GetExifProfile()?.GetValue(ImageMagick.ExifTag.Orientation)?.Value);
+    }
+
+    [Fact]
+    public async Task RotateFile_FailsForUnsupportedFiles()
+    {
+        CreateSourceFile("a.heic");
+        var service = await CreateInitializedServiceAsync();
+        var file = service.GetFileAtIndex(0)!;
+
+        Assert.NotNull(service.GetRotationBlockReason(file));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RotateFile(file, clockwise: true));
+        Assert.Equal("/src/a.heic", service.GetFileAtIndex(0)!.Path);
     }
 
     [Fact]

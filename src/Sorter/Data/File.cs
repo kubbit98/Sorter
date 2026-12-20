@@ -43,6 +43,8 @@ public class File : ICloneable
     public string Name { get; set; }
     public string Extension { get; set; }
     public int? FIndex { get; set; }
+    /// <summary>Increased whenever the content changes, so the browser doesn't show a cached copy.</summary>
+    public int ContentVersion { get; set; }
     public string OnlyPath
     {
         get
@@ -106,7 +108,8 @@ public class File : ICloneable
         File clone = new(PhysicalPath, Name, Extension, IsThumbnailExist)
         {
             ThumbnailPath = ThumbnailPath,
-            ConvertedPath = ConvertedPath
+            ConvertedPath = ConvertedPath,
+            ContentVersion = ContentVersion
         };
         return clone;
     }
