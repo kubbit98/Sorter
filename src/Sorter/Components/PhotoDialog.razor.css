@@ -1,8 +1,7 @@
+/* the whole screen is the viewing area, so a zoomed in photo isn't cut to its own size */
 .modal-body {
     overflow: hidden;
     padding: 0;
-    border: 6px solid var(--bs-dark);
-    border-radius: 0.3rem;
 }
 
 .photo-modal-zoom {
@@ -16,7 +15,8 @@
 }
 
     .photo-modal-zoom > img {
-        max-height: 90vh;
+        max-width: 100vw;
+        max-height: 100vh;
     }
 
 

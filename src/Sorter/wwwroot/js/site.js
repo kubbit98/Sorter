@@ -40,11 +40,22 @@ function loadZoom() {
     zoom.onmouseup = function (e) {
         panning = false;
     }
+    // the limits are the dialog, not the photo: a small photo can be zoomed in and moved over the whole screen;
+    // larger than the dialog it can't uncover the dialog edges, smaller it can't leave the dialog
+    function clamp(point, offset, size, area) {
+        var scaled = size * scale,
+            low = Math.min(0, area - scaled) - offset,
+            high = Math.max(0, area - scaled) - offset;
+        return Math.min(Math.max(point, low), high);
+    }
     function amendStartPoint() {
-        if (pointX > 0) pointX = 0;
-        if (pointY > 0) pointY = 0;
-        if (pointX < -zoom.clientWidth * scale + zoom.clientWidth) pointX = -zoom.clientWidth * scale + zoom.clientWidth;
-        if (pointY < -zoom.clientHeight * scale + zoom.clientHeight) pointY = -zoom.clientHeight * scale + zoom.clientHeight;
+        if (scale === minZoom) {
+            pointX = pointY = 0;
+            return;
+        }
+        var area = zoom.offsetParent;
+        pointX = clamp(pointX, zoom.offsetLeft, zoom.clientWidth, area.clientWidth);
+        pointY = clamp(pointY, zoom.offsetTop, zoom.clientHeight, area.clientHeight);
     }
     zoom.onmousemove = function (e) {
         e.preventDefault();
@@ -72,7 +83,8 @@ function loadZoom() {
         }
         else {
             scale /= scaleStep
-            if (scale <= minZoom) scale = 1;
+            // dividing back can leave 1.0000000000000002, which wouldn't count as not zoomed
+            if (scale <= minZoom + 1e-9) scale = minZoom;
         }
         pointX = mouseX - xs * scale;
         pointY = mouseY - ys * scale;
