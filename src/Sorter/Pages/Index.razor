@@ -144,13 +144,13 @@
                    a disabled button gets no mouse events, the reason is shown by the row under it *@
                 <div class="row mb-3 @(_currentFile?.FileType == File.FileTypeEnum.Photo ? "" : "invisible")" title="@_rotationBlockReason">
                     <div class="col d-grid">
-                        <button class="btn btn-outline-secondary" @onclick="() => RotateCurrentFile(false)" disabled="@(_rotationBlockReason != null || _isRotating)"
+                        <button class="btn btn-outline-secondary" @onclick="() => RequestRotation(false)" disabled="@(_rotationBlockReason != null || _isRotating)"
                                 title="@(_rotationBlockReason == null ? "Rotate 90° counterclockwise" : null)" aria-label="Rotate 90° counterclockwise">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                         </button>
                     </div>
                     <div class="col d-grid">
-                        <button class="btn btn-outline-secondary" @onclick="() => RotateCurrentFile(true)" disabled="@(_rotationBlockReason != null || _isRotating)"
+                        <button class="btn btn-outline-secondary" @onclick="() => RequestRotation(true)" disabled="@(_rotationBlockReason != null || _isRotating)"
                                 title="@(_rotationBlockReason == null ? "Rotate 90° clockwise" : null)" aria-label="Rotate 90° clockwise">
                             <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                         </button>
@@ -280,6 +280,7 @@
 {
     <FolderDialog ExistingFolders="@_folders?.Select(f => f.Name).ToArray()" OnSaveTask="@FolderModalClose" @ref=_folderDialog />
     <KeyBindsDialog OnChange="@KeyBindsModalClose" ExistingFolders="_folders" @ref=_keyBindsDialog />
+    <RotateWarningDialog OnConfirm="@RotateWarningConfirmed" @ref=_rotateWarningDialog />
 #pragma warning disable CS0162
     if (SHOW_DEBUG_INFO)
     {
@@ -312,6 +313,7 @@
     private const string s_storageMyMediaFurthestIndex = "_MyMediaFurthestIndex";
     // not prefixed, the session stays the same when the files are scanned again
     private const string s_storageSessionId = "SessionId";
+    private const string s_storageRotationRiskAccepted = "RotationRiskAccepted";
     private string _sessionId = Guid.NewGuid().ToString("N");
     private OtherSessions _otherSessions;
     private FileProgress _progress;
@@ -334,6 +336,9 @@
     private File? _nextFile;
     private bool _isChangingFile = false;
     private bool _isRotating;
+    // read from the session storage at the first rotation
+    private bool? _isRotationRiskAccepted;
+    private (string Path, bool Clockwise)? _pendingRotation;
     private File? _detailsCheckedFile;
     private MediaInfo? _mediaInfo;
     private string? _rotationBlockReason;
@@ -352,6 +357,7 @@
     private FolderDialog _folderDialog = new FolderDialog();
     private ConfigDialog _configDialog = new ConfigDialog();
     private KeyBindsDialog _keyBindsDialog = new KeyBindsDialog();
+    private RotateWarningDialog _rotateWarningDialog = new RotateWarningDialog();
     private PhotoDialog _photoDialog = new PhotoDialog();
     private ElementReference _fileNameInput;
     private string? _textPreviewPath;
@@ -447,6 +453,32 @@
         _rotationBlockReason = reason;
         _mediaInfo = info;
         StateHasChanged();
+    }
+    private async Task RequestRotation(bool clockwise)
+    {
+        if (_currentFile == null || _isChangingFile) return;
+        _isRotationRiskAccepted ??= (await ProtectedSessionStore.GetAsync<bool>(s_storageRotationRiskAccepted)).Value;
+        if (_isRotationRiskAccepted == true)
+        {
+            await RotateCurrentFile(clockwise);
+            return;
+        }
+        _pendingRotation = (_currentFile.PhysicalPath, clockwise);
+        _rotateWarningDialog.Reset();
+        await JS.InvokeVoidAsync("openModal", "rotateWarningModal");
+    }
+    private async Task RotateWarningConfirmed(bool dontAskAgain)
+    {
+        await JS.InvokeVoidAsync("closeModal", "rotateWarningModal");
+        if (dontAskAgain)
+        {
+            _isRotationRiskAccepted = true;
+            await ProtectedSessionStore.SetAsync(s_storageRotationRiskAccepted, true);
+        }
+        var pending = _pendingRotation;
+        _pendingRotation = null;
+        // another session may have taken the file meanwhile, the confirmation was for that one
+        if (pending != null && _currentFile?.PhysicalPath == pending.Value.Path) await RotateCurrentFile(pending.Value.Clockwise);
     }
     private async Task RotateCurrentFile(bool clockwise)
     {
