@@ -27,8 +27,9 @@ jobs:
       - name: Build
         run: dotnet build Sorter.sln -c Release --no-restore -p:Version="$VERSION"
 
+      # the UI tests (tests/Sorter.UiTests) are run locally, they start a browser
       - name: Test
-        run: dotnet test Sorter.sln -c Release --no-build
+        run: dotnet test tests/Sorter.Tests/Sorter.Tests.csproj -c Release --no-build
 
       - name: Publish
         run: |

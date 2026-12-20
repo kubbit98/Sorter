@@ -87,13 +87,17 @@ string address = app.Configuration.GetSection("Kestrel").GetSection("Endpoints")
 try
 {
     await app.StartAsync();
-    try
+    // UI tests start the app with OpenBrowser=false, they drive their own browser
+    if (app.Configuration.GetValue("OpenBrowser", true))
     {
-        Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
-    }
-    catch (System.ComponentModel.Win32Exception)
-    {
-        //If someone doesn't have a default browser set, this exception may occur
+        try
+        {
+            Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            //If someone doesn't have a default browser set, this exception may occur
+        }
     }
 
     app.Logger.LogInformation("\nIf your browser does not open automatically, click on the link below (sometimes you have to hold down the ctrl key), or copy and paste it in your browser\n\n{address}\n\nTo shutdown the app, just hit ctrl+c or close the window", address);

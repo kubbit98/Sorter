@@ -148,7 +148,28 @@ This is an early version of the project. Therefore, some unknowns changes are ex
 
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
-The app lives in `src/Sorter`, automated tests (xUnit) in `tests/Sorter.Tests`. Run them with `dotnet test`, they also run in CI on Ubuntu and Windows for every pull request.
+The app lives in `src/Sorter`, automated tests (xUnit) in `tests/Sorter.Tests`. Run them with `dotnet test tests/Sorter.Tests`, they also run in CI on Ubuntu and Windows for every pull request.
+
+### UI tests
+
+`tests/Sorter.UiTests` drives the app in Chromium with Playwright. Every test starts its own instance of the app on a free port, in a temporary folder with its own `config.json` and a few generated sample files, so the configuration and files of your own instance are never touched. The first run downloads Chromium for Playwright. The UI tests don't run in CI.
+
+```
+dotnet test tests/Sorter.UiTests                  # without a window
+HEADED=1 dotnet test tests/Sorter.UiTests         # watch the tests in a browser window
+HEADED=1 SLOWMO=1000 dotnet test tests/Sorter.UiTests --filter RotationTests
+```
+
+With `HEADED=1` the browser window is shown, every action waits 400 ms (`SLOWMO` sets another delay in milliseconds) and every clicked element is outlined. Tests run one at a time.
+
+Each test is recorded. When it fails, its trace and the app's log are saved in `tests/Sorter.UiTests/TestResults/traces`; with `TRACE=1` the traces of passed tests are kept too. A trace shows every step of the test with snapshots of the page before and after it, the browser console and the network requests. Open the newest one, or a given one, with:
+
+```
+dotnet run tests/show-trace.cs
+dotnet run tests/show-trace.cs -- tests/Sorter.UiTests/TestResults/traces/RotationTests.Video_HidesTheRotateButtonsWithoutMovingTheFolders.zip
+```
+
+The app takes `--OpenBrowser=false` (or `"OpenBrowser": false` in `appsettings.json`) to start without opening a browser, the UI tests use it.
 
 ### Test files
 

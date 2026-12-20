@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- xUnit v3 test projects are executables -->
+    <OutputType>Exe</OutputType>
+    <!-- run through VSTest like Sorter.Tests, so dotnet test works for the whole solution without opting in to the new platform -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.Playwright" Version="1.66.1" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- builds the app the tests start; Magick.NET comes with it for writing the sample photos -->
+    <ProjectReference Include="..\..\src\Sorter\Sorter.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SorterDll</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..\..\src\Sorter\bin\$(Configuration)\$(TargetFramework)\Sorter.dll</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>TraceDirectory</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)TestResults\traces</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Microsoft.Playwright" />
+    <Using Include="Microsoft.Playwright.Assertions" Static="true" />
+    <None Include="..\Sorter.Tests\TestData\video_rotation90.mp4" Link="TestData\video_rotation90.mp4" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
