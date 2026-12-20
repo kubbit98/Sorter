@@ -27,6 +27,12 @@ public abstract class UiTest(BrowserFixture browser) : IAsyncLifetime
     protected ILocator RotateClockwise => Button("Rotate 90° clockwise");
     protected ILocator RotateCounterclockwise => Button("Rotate 90° counterclockwise");
     protected ILocator Toasts => Page.Locator(".blazored-toast");
+    /// <summary>Toasts shown after the last <see cref="MarkToastsAsSeenAsync"/>.</summary>
+    protected ILocator NewToasts => Page.Locator(".blazored-toast:not([data-seen])");
+
+    // the toasts are keyed, so a mark stays with its toast until it disappears
+    protected Task MarkToastsAsSeenAsync() =>
+        Page.EvaluateAsync("() => document.querySelectorAll('.blazored-toast').forEach(toast => toast.dataset.seen = '')");
 
     protected ILocator Button(string name) => Page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
 

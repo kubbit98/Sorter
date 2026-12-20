@@ -22,8 +22,10 @@ public class KeyboardTests(BrowserFixture browser) : UiTest(browser)
 
     private async Task SaveKeyBindsAsync()
     {
+        // a toast of an earlier save can still be shown, slowed down tests see both
+        await MarkToastsAsSeenAsync();
         await ClickAsync(Button("Save new keybindings"));
-        await Expect(Toasts).ToContainTextAsync("Settings are saved");
+        await Expect(NewToasts).ToContainTextAsync("Settings are saved");
         await Expect(KeyBindsDialog).ToBeHiddenAsync();
     }
 
