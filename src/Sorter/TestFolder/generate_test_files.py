@@ -19,24 +19,40 @@ from pathlib import Path
 
 import pillow_heif
 from PIL import Image, ImageDraw, ImageFont, features
+from PIL.TiffImagePlugin import IFDRational
 
 pillow_heif.register_heif_opener()
 PILLOW_AVIF = features.check("avif")
 
 EXIF_ORIENTATION = 0x0112
+EXIF_MAKE, EXIF_MODEL = 0x010F, 0x0110
+EXIF_IFD, GPS_IFD = 0x8769, 0x8825
+EXIF_EXPOSURE_TIME, EXIF_F_NUMBER, EXIF_ISO, EXIF_DATE_TAKEN = 0x829A, 0x829D, 0x8827, 0x9003
+EXIF_FOCAL_LENGTH, EXIF_FOCAL_LENGTH_35MM, EXIF_LENS_MODEL = 0x920A, 0xA405, 0xA434
+# sample cameras for the file details shown by the app; exposure and aperture are fractions
+CAMERAS = {
+    "canon": {"make": "Canon", "model": "Canon EOS R6", "lens": "RF24-105mm F4 L IS USM",
+              "aperture": (4, 1), "exposure": (1, 250), "iso": 200, "focal": (50, 1)},
+    "iphone": {"make": "Apple", "model": "iPhone 15 Pro", "lens": "iPhone 15 Pro back triple camera 6.86mm f/1.78",
+               "aperture": (178, 100), "exposure": (1, 120), "iso": 80, "focal": (686, 100), "focal35": 24},
+    # a long exposure, shown in seconds
+    "nikon": {"make": "NIKON CORPORATION", "model": "NIKON Z 6", "lens": "NIKKOR Z 14-30mm f/4 S",
+              "aperture": (8, 1), "exposure": (5, 2), "iso": 100, "focal": (14, 1)},
+    "sony": {"make": "SONY", "model": "ILCE-7M4", "lens": "FE 85mm F1.8",
+             "aperture": (18, 10), "exposure": (1, 1000), "iso": 400, "focal": (85, 1)},
+}
+# latitude, longitude; Rio de Janeiro and New York check the southern and western hemispheres
+PLACES = {
+    "gdansk": (54.348530, 18.653280),
+    "morskie_oko": (49.201400, 20.071000),
+    "rio": (-22.951900, -43.210500),
+    "new_york": (40.689200, -74.044500),
+}
 VIDEO_INPUT = ["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=5",
                "-f", "lavfi", "-i", "sine=frequency=440:beep_factor=4:duration=5"]
 AUDIO_INPUT = ["-f", "lavfi", "-i", "sine=frequency=440:beep_factor=4:duration=5"]
 H264_AAC = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"]
 
-VIDEOS = {
-    "video_h264_aac.mp4": H264_AAC + ["-movflags", "+faststart"],
-    "video_h264_aac.mov": H264_AAC,
-    "video_h264_aac.m4v": H264_AAC,
-    "video_h264_aac.qt": H264_AAC + ["-f", "mov"],
-    "video_vp9_opus.webm": ["-c:v", "libvpx-vp9", "-crf", "40", "-b:v", "0", "-deadline", "realtime",
-                            "-cpu-used", "8", "-c:a", "libopus"],
-}
 SVG_SAMPLE = """<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
   <rect width="800" height="600" fill="#2a5aa0"/>
   <polygon points="400,30 350,110 450,110" fill="white"/>
@@ -98,12 +114,61 @@ def save_animation(frames, path, **kwargs):
     frames[0].save(path, save_all=True, append_images=frames[1:], duration=150, loop=0, **kwargs)
 
 
-def save_rotated_exif6(displayed, path, **kwargs):
+def to_dms(value):
+    degrees = int(value)
+    minutes = int((value - degrees) * 60)
+    seconds = round(((value - degrees) * 60 - minutes) * 60 * 100)
+    return IFDRational(degrees, 1), IFDRational(minutes, 1), IFDRational(seconds, 100)
+
+
+def camera_exif(camera, taken, place=None):
+    """EXIF of a photo taken with one of CAMERAS; taken is "YYYY:MM:DD HH:MM:SS", place a key of PLACES."""
+    c = CAMERAS[camera]
+    exif = Image.Exif()
+    exif[EXIF_MAKE], exif[EXIF_MODEL] = c["make"], c["model"]
+    details = exif.get_ifd(EXIF_IFD)
+    details[EXIF_DATE_TAKEN] = taken
+    details[EXIF_LENS_MODEL] = c["lens"]
+    details[EXIF_F_NUMBER] = IFDRational(*c["aperture"])
+    details[EXIF_EXPOSURE_TIME] = IFDRational(*c["exposure"])
+    details[EXIF_ISO] = c["iso"]
+    details[EXIF_FOCAL_LENGTH] = IFDRational(*c["focal"])
+    if "focal35" in c:
+        details[EXIF_FOCAL_LENGTH_35MM] = c["focal35"]
+    if place:
+        latitude, longitude = PLACES[place]
+        gps = exif.get_ifd(GPS_IFD)
+        gps[1], gps[2] = ("N" if latitude >= 0 else "S"), to_dms(abs(latitude))
+        gps[3], gps[4] = ("E" if longitude >= 0 else "W"), to_dms(abs(longitude))
+    return exif
+
+
+def save_rotated_exif6(displayed, path, exif=None, **kwargs):
     """Stores pixels rotated 90° CCW with EXIF orientation 6, like phone cameras do.
     For HEIC pillow-heif additionally writes the rotation as an irot box (as iPhones do)."""
-    exif = Image.Exif()
+    exif = exif or Image.Exif()
     exif[EXIF_ORIENTATION] = 6
     displayed.rotate(90, expand=True).save(path, exif=exif.tobytes(), **kwargs)
+
+
+def phone_video_metadata(place, created):
+    """Apple QuickTime metadata as an iPhone writes it: camera, place (ISO 6709) and recording date."""
+    latitude, longitude = PLACES[place]
+    return ["-movflags", "use_metadata_tags",
+            "-metadata", "com.apple.quicktime.make=Apple",
+            "-metadata", "com.apple.quicktime.model=iPhone 15 Pro",
+            "-metadata", f"com.apple.quicktime.location.ISO6709={latitude:+08.4f}{longitude:+09.4f}+010.000/",
+            "-metadata", f"com.apple.quicktime.creationdate={created}"]
+
+
+VIDEOS = {
+    "video_h264_aac.mp4": H264_AAC + ["-movflags", "+faststart"],
+    "video_h264_aac.mov": H264_AAC + phone_video_metadata("gdansk", "2026-07-12T18:30:00+0200"),
+    "video_h264_aac.m4v": H264_AAC,
+    "video_h264_aac.qt": H264_AAC + ["-f", "mov"],
+    "video_vp9_opus.webm": ["-c:v", "libvpx-vp9", "-crf", "40", "-b:v", "0", "-deadline", "realtime",
+                            "-cpu-used", "8", "-c:a", "libopus"],
+}
 
 
 def ffmpeg(inputs, args, path):
@@ -148,17 +213,22 @@ def missing_requirements():
 
 
 def generate_photos(d):
-    make_image(4000, 3000, "JPG large").save(d / "jpg_large.jpg", quality=85)
+    # the camera details, the date taken and the location are shown in the bottom left corner of the app
+    make_image(4000, 3000, "JPG large").save(d / "jpg_large.jpg", quality=85,
+                                             exif=camera_exif("canon", "2026:07:12 10:15:00", "gdansk"))
     make_image(640, 480, "JPG small").save(d / "jpg_small.jpg", quality=85)
-    save_rotated_exif6(make_image(3000, 4000, "JPG portrait EXIF 6"), d / "jpg_portrait_exif_orientation6.jpg", quality=85)
+    save_rotated_exif6(make_image(3000, 4000, "JPG portrait EXIF 6"), d / "jpg_portrait_exif_orientation6.jpg",
+                       exif=camera_exif("iphone", "2026:08:03 07:42:10", "morskie_oko"), quality=85)
     make_image(2000, 1500, "JPEG extension").save(d / "photo.jpeg", quality=85)
-    make_image(1600, 1200, "Uppercase JPG").save(d / "IMG_0001.JPG", quality=85)
+    make_image(1600, 1200, "Uppercase JPG").save(d / "IMG_0001.JPG", quality=85,
+                                                 exif=camera_exif("nikon", "2026:01:20 22:05:00"))
     make_image(1600, 1200, "JFIF extension").save(d / "photo.jfif", format="JPEG", quality=85)
     make_image(1600, 1200, "JPE extension").save(d / "photo.jpe", format="JPEG", quality=85)
     (d / "vector.svg").write_text(SVG_SAMPLE, encoding="utf-8")
     make_image(2400, 1800, "PNG large").save(d / "png_large.png")
     make_image(500, 500, "PNG small").save(d / "png_small.png")
-    make_image(3000, 2000, "WEBP large").save(d / "webp_large.webp", quality=80)
+    make_image(3000, 2000, "WEBP large").save(d / "webp_large.webp", quality=80,
+                                              exif=camera_exif("sony", "2025:12:31 23:59:00", "rio"))
     save_animation(make_frames(600, 400, "WEBP anim"), d / "webp_animated.webp", quality=70)
     save_animation(make_frames(400, 300, "GIF small"), d / "gif_animated_small.gif")
     save_animation(make_frames(1200, 900, "GIF large"), d / "gif_animated_large.gif")
@@ -178,18 +248,29 @@ def generate_photos(d):
 
 
 def generate_heic(d):
-    make_image(4032, 3024, "HEIC large").save(d / "heic_large.heic", quality=80)
+    make_image(4032, 3024, "HEIC large").save(d / "heic_large.heic", quality=80,
+                                              exif=camera_exif("iphone", "2026:05:01 12:00:00", "new_york").tobytes())
     make_image(640, 480, "HEIC small").save(d / "heic_small.heic", quality=80)
-    save_rotated_exif6(make_image(3024, 4032, "HEIC portrait irot+EXIF 6"), d / "heic_portrait_irot_exif6.heic", quality=80)
+    save_rotated_exif6(make_image(3024, 4032, "HEIC portrait irot+EXIF 6"), d / "heic_portrait_irot_exif6.heic",
+                       exif=camera_exif("iphone", "2026:07:12 16:20:00", "gdansk"), quality=80)
     make_image(1000, 750, "Uppercase HEIC").save(d / "IMG_0002.HEIC", quality=80)
     make_image(1600, 1200, "HEIF extension").save(d / "photo.heif", format="HEIF", quality=80)
     # .hif is used by Canon, Fujifilm and Sony cameras
-    make_image(1600, 1200, "HIF (camera)").save(d / "DSC00001.HIF", format="HEIF", quality=80)
+    make_image(1600, 1200, "HIF (camera)").save(d / "DSC00001.HIF", format="HEIF", quality=80,
+                                                exif=camera_exif("sony", "2026:03:14 15:09:26").tobytes())
 
 
 def generate_videos(d):
     for name, args in VIDEOS.items():
         ffmpeg(VIDEO_INPUT, args, d / name)
+    # a portrait phone video: stored landscape with a rotation the player applies, as iPhones record it;
+    # the rotation is set while copying, set on an encoded input ffmpeg would turn the pixels instead
+    with tempfile.TemporaryDirectory() as tmp:
+        landscape = Path(tmp) / "landscape.mov"
+        ffmpeg(VIDEO_INPUT, H264_AAC, landscape)
+        ffmpeg(["-display_rotation", "90", "-i", str(landscape)],
+               ["-c", "copy"] + phone_video_metadata("morskie_oko", "2026-08-03T08:05:00+0200"),
+               d / "video_phone_portrait_rotation90.mov")
 
 
 def generate_audio(d):

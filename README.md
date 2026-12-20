@@ -152,7 +152,7 @@ The app lives in `src/Sorter`, automated tests (xUnit) in `tests/Sorter.Tests`. 
 
 ### Test files
 
-`src/Sorter/TestFolder/generate_test_files.py` prepares a manual test environment: it fills `src/Sorter/TestFolder/src` with sample files of every supported type (including edge cases like broken files or special characters in names) and recreates empty destination folders `src/Sorter/TestFolder/dst/A`–`E`. It requires Python with `pillow` and `pillow-heif`, and `ffmpeg` (LibreOffice is optional).
+`src/Sorter/TestFolder/generate_test_files.py` prepares a manual test environment: it fills `src/Sorter/TestFolder/src` with sample files of every supported type (including edge cases like broken files or special characters in names, and photos and videos with sample camera, exposure and GPS metadata for checking the file details) and recreates empty destination folders `src/Sorter/TestFolder/dst/A`–`E`. It requires Python with `pillow` and `pillow-heif`, and `ffmpeg` (LibreOffice is optional).
 
 ```
 pip install pillow pillow-heif
