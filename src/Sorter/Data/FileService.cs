@@ -185,6 +185,11 @@ namespace Sorter.Data
         {
             return Task.FromResult(_fileOperations.IsNameFree(destiny, file.NameWithExtension));
         }
+        public bool IsInDirectory(File file, string directory)
+        {
+            string? fileDirectory = Path.GetDirectoryName(file.PhysicalPath);
+            return fileDirectory != null && PathComparer.IsSamePath(fileDirectory, directory);
+        }
         public void MoveFile(File file, string destiny)
         {
             int index = file.FIndex!.Value;

@@ -258,6 +258,23 @@ public class FileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task IsInDirectory_IsTrueOnlyForTheFolderHoldingTheFile()
+    {
+        CreateSourceFile("a.txt");
+        string target = Directory.CreateDirectory(Path.Combine(_destination, "A")).FullName;
+        var service = await CreateInitializedServiceAsync();
+        var file = service.GetFileAtIndex(0)!;
+
+        Assert.True(service.IsInDirectory(file, _source));
+        Assert.True(service.IsInDirectory(file, _source + Path.DirectorySeparatorChar));
+        Assert.False(service.IsInDirectory(file, target));
+
+        service.MoveFile(file, target);
+        Assert.True(service.IsInDirectory(file, target));
+        Assert.False(service.IsInDirectory(file, _source));
+    }
+
+    [Fact]
     public async Task ChangeFileName_KeepsExtensionCase()
     {
         CreateSourceFile("IMG_0001.JPG");

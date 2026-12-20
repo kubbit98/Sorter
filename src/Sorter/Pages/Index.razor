@@ -811,6 +811,11 @@
     private async Task MoveFile(string destiny)
     {
         if (_currentFile == null || _isChangingFile) return;
+        if (FileService.IsInDirectory(_currentFile, destiny))
+        {
+            await Next();
+            return;
+        }
         if (!await FileService.IsDestinationAvailable(_currentFile, destiny))
         {
             toastService.ShowWarning("Can't move file; a file with that name already exists in destination.");
