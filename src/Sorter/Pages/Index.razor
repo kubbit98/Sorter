@@ -212,13 +212,13 @@
                         {
                             <p class="my-0 py-0 text-end lh-1">Previous file is not a photo</p>
                         }
-                        <p class="my-0 py-0 text-end lh-1">Previous file: @_previousFile.NameWithExtension<br />(in @Uri.UnescapeDataString(_previousFile.Path))</p>
+                        <p class="my-0 py-0 text-end lh-1">Previous file: @_previousFile.NameWithExtension<br />(in @GetLocation(_previousFile))</p>
                     }
                 </div>
                 @if (null != _nextFile)
                 {
                     <div class="row justify-content-end">
-                        <p class="my-0 py-0 text-end lh-1">Next file: @_nextFile.NameWithExtension<br />(in @Uri.UnescapeDataString(_nextFile.Path))</p>
+                        <p class="my-0 py-0 text-end lh-1">Next file: @_nextFile.NameWithExtension<br />(in @GetLocation(_nextFile))</p>
                         @if (_nextFile?.FileType == File.FileTypeEnum.Photo)
                         {
                             <img src="@_nextFile.DisplayPath" alt="Next file: @_nextFile.NameWithExtension" class="img-fluid" style="cursor: pointer;" @onclick="@Next" />
@@ -807,6 +807,12 @@
             }
         }
         return _textPreview;
+    }
+    private static string GetLocation(File file)
+    {
+        // cut before unescaping, escaped segments contain no separators
+        int end = file.Path.LastIndexOfAny(['/', System.IO.Path.DirectorySeparatorChar]) + 1;
+        return Uri.UnescapeDataString(file.Path[..end]);
     }
     private async Task MoveFile(string destiny)
     {
