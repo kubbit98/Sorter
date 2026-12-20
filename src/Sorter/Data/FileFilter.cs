@@ -40,9 +40,10 @@ public class FileFilter
     public bool ReadsFileDates => _conditions.Any(condition => FilterCondition.IsDateField(condition.Field));
 
     /// <param name="path">Path of the file; its name alone is enough when there are no date conditions.</param>
-    public bool IsAllowed(string path)
+    public bool IsAllowed(string path) => IsAllowed(new FilterSubject(path));
+
+    public bool IsAllowed(FilterSubject file)
     {
-        var file = new FilterSubject(path);
         if (s_alwaysExcluded.Contains(file.Extension, StringComparer.OrdinalIgnoreCase)) return false;
         if (_conditions.Count == 0) return true;
 

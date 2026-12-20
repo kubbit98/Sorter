@@ -99,6 +99,34 @@ public class FileSorterTests : IDisposable
     }
 
     [Fact]
+    public void CaptureTime_UsesTheDateAlreadyReadByTheScan()
+    {
+        CreateFile("src/IMG_20240101_120000.txt");
+        CreateFile("src/IMG_20240101_130000.txt");
+        var scanned = _scanner.ScanFiles(_root.Combine("src"), [], FileFilter.AllowAll);
+        // the opposite of the dates in the names, so only the stored dates give this order
+        scanned[0].SetCaptureDate(new DateTime(2024, 1, 2));
+        scanned[1].SetCaptureDate(new DateTime(2024, 1, 1));
+
+        var sorted = FileSorter.Sort(scanned, new FileOrder { SortBy = FileSortKey.CaptureTime, GroupByFolder = false });
+
+        Assert.Equal(["IMG_20240101_130000.txt", "IMG_20240101_120000.txt"], sorted.Select(f => f.NameWithExtension));
+    }
+
+    [Fact]
+    public void CaptureTime_StoredUnreadableDate_GoesLast()
+    {
+        CreateFile("src/IMG_20240101_120000.txt");
+        CreateFile("src/IMG_20240101_130000.txt");
+        var scanned = _scanner.ScanFiles(_root.Combine("src"), [], FileFilter.AllowAll);
+        scanned[0].SetCaptureDate(null);
+
+        var sorted = FileSorter.Sort(scanned, new FileOrder { SortBy = FileSortKey.CaptureTime, GroupByFolder = false });
+
+        Assert.Equal(["IMG_20240101_130000.txt", "IMG_20240101_120000.txt"], sorted.Select(f => f.NameWithExtension));
+    }
+
+    [Fact]
     public void CaptureTime_ComparesFileNameDatesWithLocalModificationDates()
     {
         CreateFile("src/IMG_20240101_120500.jpg", modifiedMinutes: 100);

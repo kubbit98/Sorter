@@ -32,7 +32,11 @@ public static class FileSorter
         if (sortBy == FileSortKey.Name) return file.NameWithExtension;
         try
         {
-            if (sortBy == FileSortKey.CaptureTime) return CaptureDateReader.Read(file.PhysicalPath, file.NameWithExtension);
+            if (sortBy == FileSortKey.CaptureTime)
+            {
+                // read by the filter already when it has a date taken condition
+                return file.IsCaptureDateRead ? file.CaptureDate : CaptureDateReader.Read(file.PhysicalPath, file.NameWithExtension);
+            }
             var info = new FileInfo(file.PhysicalPath);
             // a missing file reports a placeholder date instead of failing
             if (!info.Exists) return null;

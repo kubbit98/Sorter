@@ -97,6 +97,10 @@ public class File : ICloneable
         }
     }
     public ThumbnailEnum IsThumbnailExist { get; set; }
+    /// <summary>The date taken, when the scan already read it (see <see cref="CaptureDateReader"/>); null if it couldn't be read.</summary>
+    public DateTime? CaptureDate { get; private set; }
+    public bool IsCaptureDateRead { get; private set; }
+    public void SetCaptureDate(DateTime? date) => (CaptureDate, IsCaptureDateRead) = (date, true);
     public object Clone()
     {
         File clone = new(PhysicalPath, Name, Extension, IsThumbnailExist)

@@ -9,6 +9,7 @@ public sealed class FilterSubject(string path)
     private DateTime? _dateTaken, _modified;
     private bool _dateTakenRead, _modifiedRead;
 
+    public string FullPath { get; } = path;
     /// <summary>File name with extension, without the directory.</summary>
     public string FileName { get; } = Path.GetFileName(path);
     /// <summary>Without the dot.</summary>
@@ -19,10 +20,13 @@ public sealed class FilterSubject(string path)
     {
         get
         {
-            if (!_dateTakenRead) (_dateTaken, _dateTakenRead) = (ReadSafely(() => CaptureDateReader.Read(path, FileName)), true);
+            if (!_dateTakenRead) (_dateTaken, _dateTakenRead) = (ReadSafely(() => CaptureDateReader.Read(FullPath, FileName)), true);
             return _dateTaken;
         }
     }
+
+    /// <summary>Whether a condition needed <see cref="DateTaken"/>, so it can be passed on without reading it again.</summary>
+    public bool IsDateTakenRead => _dateTakenRead;
 
     /// <summary>Local time; null when the file can't be read.</summary>
     public DateTime? Modified
@@ -36,7 +40,7 @@ public sealed class FilterSubject(string path)
 
     private DateTime? ReadModified()
     {
-        var info = new FileInfo(path);
+        var info = new FileInfo(FullPath);
         // a missing file reports a placeholder date instead of failing
         return info.Exists ? info.LastWriteTimeUtc.ToLocalTime() : null;
     }
