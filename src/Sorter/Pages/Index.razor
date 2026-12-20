@@ -192,7 +192,8 @@
                              style="max-height: 97vh;" />
                         <PhotoDialog Photo="@_currentFile" OnNext="@Next" OnBack="@Back" @ref="_photoDialog"
                                      IsPrevPhoto="@(_previousFile?.FileType==File.FileTypeEnum.Photo)"
-                                     IsNextPhoto="@(_nextFile?.FileType==File.FileTypeEnum.Photo)" />
+                                     IsNextPhoto="@(_nextFile?.FileType==File.FileTypeEnum.Photo)"
+                                     IsPreviewPanelOpen="@_showSideFiles" />
                         break;
                     case File.FileTypeEnum.Audio:
                         <audio class="mx-auto w-75" style="max-height: 95vh;" controls autoplay id="audioTagId" aria-label="@_currentFile?.NameWithExtension">

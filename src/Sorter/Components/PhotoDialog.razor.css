@@ -1,4 +1,31 @@
-/* the whole screen is the viewing area, so a zoomed in photo isn't cut to its own size */
+/* the dialog is the viewing area, so a zoomed in photo isn't cut to its own size;
+   below lg it's fullscreen, above it leaves the sides for the file name and the previews of the next files,
+   it's as wide as the photo column of the page, so the zoom is never smaller than the photo shown there */
+.photo-modal-dialog {
+    --zoom-width: 100vw;
+    --zoom-height: 100vh;
+}
+
+@media (min-width: 992px) {
+    .photo-modal-dialog {
+        --zoom-width: 70vw;
+        --zoom-height: 97vh;
+        --bs-modal-margin: calc((100vh - var(--zoom-height) - 2px) / 2);
+        width: var(--zoom-width);
+        max-width: none;
+        /* plus the border of .modal-content, so a portrait photo is as high as in the main view */
+        height: calc(var(--zoom-height) + 2px);
+    }
+
+    .photo-modal-wide {
+        --zoom-width: 75vw;
+    }
+
+    .photo-modal-dialog .modal-content {
+        height: 100%;
+    }
+}
+
 .modal-body {
     overflow: hidden;
     padding: 0;
@@ -14,9 +41,10 @@
 /*    transition: transform 0.2s ease;*/
 }
 
+    /* the width minus the border of .modal-content */
     .photo-modal-zoom > img {
-        max-width: 100vw;
-        max-height: 100vh;
+        max-width: calc(var(--zoom-width) - 2px);
+        max-height: var(--zoom-height);
     }
 
 

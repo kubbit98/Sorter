@@ -1,7 +1,7 @@
 ﻿@inject IJSRuntime JS
 
 <div class="modal fade" id="photoModal" tabindex="-1" aria-label="Photo zoom" aria-hidden="true">
-    <div class="modal-dialog modal-fullscreen">
+    <div class="modal-dialog modal-fullscreen-lg-down photo-modal-dialog @(IsPreviewPanelOpen ? "" : "photo-modal-wide")">
         <div class="modal-content">
             <div class="modal-body carousel slide d-flex align-items-center position-relative">
                 <button type="button" class="btn btn-light btn-circle btn-circle-m close position-absolute p-0 mt-2 me-2 top-0 end-0 z-2"
@@ -38,6 +38,7 @@
     [Parameter] public Sorter.Data.File? Photo { get; set; } = null;
     [Parameter] public bool IsPrevPhoto { get; set; }
     [Parameter] public bool IsNextPhoto { get; set; }
+    [Parameter] public bool IsPreviewPanelOpen { get; set; }
     [Parameter] public EventCallback OnNext { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
 
