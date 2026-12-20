@@ -12,11 +12,15 @@ public abstract class UiTest(BrowserFixture browser) : IAsyncLifetime
     private IBrowserContext? _context;
     private readonly List<string> _browserErrors = [];
     private bool _cleanedUp;
+    private bool _appStopped;
 
     protected SorterApp App { get; private set; } = null!;
     protected IPage Page { get; private set; } = null!;
 
     protected ILocator CurrentFileName => Page.Locator("#controlColumn strong").First;
+    /// <summary>Folder of the current file, with a separator at the end.</summary>
+    protected ILocator CurrentFolder => Page.Locator("#controlColumn span.d-inline-block").First;
+    protected ILocator FinalScreen => Page.GetByText("No more files to sort!");
     protected ILocator MainPhoto => Page.Locator("#mediaDiv > img");
     protected ILocator Details => Page.Locator("#mediaInfo");
     protected ILocator DetailsSummary => Details.Locator(":scope > div").First;
@@ -34,8 +38,8 @@ public abstract class UiTest(BrowserFixture browser) : IAsyncLifetime
             _context = await browser.Browser.NewContextAsync(new() { ViewportSize = new() { Width = 1600, Height = 1000 } });
             await _context.Tracing.StartAsync(new() { Title = TestName, Screenshots = true, Snapshots = true, Sources = true });
             Page = await _context.NewPageAsync();
-            Page.PageError += (_, error) => _browserErrors.Add(error);
-            Page.Console += (_, message) => { if (message.Type == "error") _browserErrors.Add(message.Text); };
+            Page.PageError += (_, error) => { if (!_appStopped) _browserErrors.Add(error); };
+            Page.Console += (_, message) => { if (message.Type == "error" && !_appStopped) _browserErrors.Add(message.Text); };
             await StepAsync("Open the app and initiate a session", InitSessionAsync);
         }
         catch
@@ -125,6 +129,9 @@ public abstract class UiTest(BrowserFixture browser) : IAsyncLifetime
             await _context.Tracing.GroupEndAsync();
         }
     }
+
+    /// <summary>From now on the page loses its connection to the app, the errors it reports about it are expected.</summary>
+    protected void ExpectAppToStop() => _appStopped = true;
 
     /// <summary>Clicks the element, outlining it first when the browser window is shown.</summary>
     protected async Task ClickAsync(ILocator locator)

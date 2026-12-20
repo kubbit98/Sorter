@@ -40,6 +40,7 @@
     <Using Include="Microsoft.Playwright" />
     <Using Include="Microsoft.Playwright.Assertions" Static="true" />
     <None Include="..\Sorter.Tests\TestData\video_rotation90.mp4" Link="TestData\video_rotation90.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Sorter.Tests\TestData\small_640x480.heic" Link="TestData\small_640x480.heic" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -124,6 +124,25 @@ public sealed class SorterApp : IAsyncDisposable
         throw new TimeoutException($"The app didn't respond at {Url}:\n{ReadLog()}");
     }
 
+    public bool HasExited => _process.HasExited;
+
+    public int ExitCode => _process.ExitCode;
+
+    /// <summary>False when the app still runs after the timeout.</summary>
+    public async Task<bool> WaitForExitAsync(TimeSpan timeout)
+    {
+        using var cancellation = new CancellationTokenSource(timeout);
+        try
+        {
+            await _process.WaitForExitAsync(cancellation.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     public string ReadLog()
     {
         lock (_log) return File.ReadAllText(LogPath);
