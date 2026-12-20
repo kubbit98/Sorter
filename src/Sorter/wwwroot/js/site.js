@@ -126,6 +126,15 @@ function unLoadVideo() {
         video.load();
     }
 }
+// the circuit is closed on purpose, so the page doesn't reconnect and keep the stopping app busy; after this call
+// returns, a closed circuit can't send its answer. A browser closes only a tab opened by a script or the app,
+// otherwise the page shows that the app is shut down.
+function shutDownPage() {
+    setTimeout(function () {
+        if (window.Blazor && Blazor.disconnect) Blazor.disconnect();
+        window.close();
+    });
+}
 function closeModal(modalId) {
     var element = document.getElementById(modalId);
     if (null != element) {

@@ -14,6 +14,8 @@ builder.WebHost.UseStaticWebAssets();
 // Add services to the container.
 builder.Services.AddOptions<ConfigOptions>().BindConfiguration(ConfigOptions.config);
 builder.Services.AddOptions<KeyBindsOptions>().BindConfiguration(KeyBindsOptions.config);
+// other open tabs reconnect while the app stops, the default 30 s would keep the app running that long after Shut down
+builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 builder.Services.AddBlazoredToast();

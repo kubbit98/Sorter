@@ -44,6 +44,12 @@
             </div>
         </div>
         break;
+    case Status.ShutDown:
+        <div class="vh-100 py-3">
+            <h1 id="h1">sorter app</h1>
+            <p>The app has been shut down, you can close this tab.</p>
+        </div>
+        break;
     case Status.Initialized:
         <div class="row vh-100 py-3">
             @* Column with all buttons *@
@@ -335,6 +341,7 @@
     private string _unlockBoxPassword = string.Empty;
     private string? _password;
     private string _newFileName = string.Empty;
+    private bool _isStopping;
     // computed from the name on every render, so the field and the save button match it however it was entered (e.g. pasted with the mouse)
     private bool IsNewFileNameCorrect => string.IsNullOrWhiteSpace(_newFileName) || _currentFile?.Name == _newFileName || FileOperations.IsValidFileName(_newFileName);
     private bool CanSaveFileName => _currentFile != null && !string.IsNullOrWhiteSpace(_newFileName) && _currentFile.Name != _newFileName && FileOperations.IsValidFileName(_newFileName);
@@ -358,6 +365,8 @@
     public enum Status
     {
         OnConstructor, BeforeInit, Initialized, Empty,
+        // not saved in the session storage, a page opened after the app starts again begins as usual
+        ShutDown,
     }
     public enum FileNameInputStatus
     {
@@ -365,6 +374,12 @@
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // after the render, so the message is on the page before the connection to it is closed
+        if (_status == Status.ShutDown)
+        {
+            await StopAppAsync();
+            return;
+        }
         if (firstRender)
         {
             // before the status is read, so no file is taken under a temporary id
@@ -479,6 +494,8 @@
         _disposed = true;
         FileService.Sessions.Changed -= OnSessionsChanged;
         FileService.Sessions.Detach(_sessionId);
+        // the page closed its circuit after Shut down; stopping runs its callbacks right away, off the circuit that is being disposed
+        if (_isStopping) _ = Task.Run(AppLifetime.StopApplication);
     }
     private async Task LoadSession()
     {
@@ -641,10 +658,23 @@
         _ = ReloadPlayerIfVideoOrAudio();
         StateHasChanged();
     }
-    private async Task ShutdownApp()
+    private void ShutdownApp() => _status = Status.ShutDown;
+    private async Task StopAppAsync()
     {
-        await JS.InvokeVoidAsync("close");
-        AppLifetime.StopApplication();
+        if (_isStopping) return;
+        _isStopping = true;
+        try
+        {
+            await JS.InvokeVoidAsync("shutDownPage", TimeSpan.FromSeconds(2));
+        }
+        catch (Exception e) when (e is JSDisconnectedException or JSException or TaskCanceledException or ObjectDisposedException)
+        {
+            AppLifetime.StopApplication();
+            return;
+        }
+        // the app stops once the page has closed its circuit (Dispose): closing it while the app was already stopping took 5 s;
+        // a page that never closes it mustn't keep the app running
+        _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ => AppLifetime.StopApplication(), TaskScheduler.Default);
     }
 
     [JSInvokable]
