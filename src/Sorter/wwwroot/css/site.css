@@ -80,6 +80,22 @@ a, .btn-link {
     scrollbar-width: thin;
 }
 
+/* the whole height, so the file details sit at the bottom */
+@media (min-width: 576px) {
+    #controlColumn {
+        height: 97vh;
+    }
+}
+
+/* stays in view over a long list of folders; as wide as the column, the folder buttons reach into its padding */
+#mediaInfo {
+    position: sticky;
+    bottom: 0;
+    margin-inline: calc(var(--bs-gutter-x) * -0.5);
+    padding: 0.5rem calc(var(--bs-gutter-x) * 0.5) 0;
+    background-color: var(--bs-body-bg);
+}
+
     #controlColumn .btn {
         min-width: 80px;
         max-height: 85px

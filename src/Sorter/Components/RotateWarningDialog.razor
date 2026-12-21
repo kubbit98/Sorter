@@ -1,0 +1,37 @@
+@* data-prevent-keydown on everything that can get the focus, so the folder keys don't move the file meanwhile *@
+<div class="modal fade" id="rotateWarningModal" tabindex="-1" aria-labelledby="rotateWarningLabel" aria-hidden="true" data-prevent-keydown>
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="rotateWarningLabel">Rotate the photo?</h4>
+                <button type="button" class="btn btn-danger btn-circle btn-circle-sm ms-1 close" data-bs-dismiss="modal" data-prevent-keydown aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <div class="modal-body">
+                <p>Rotating edits the file itself, right away. Rotating back turns the photo back, but doesn't restore the original file.</p>
+                <ul>
+                    <li>In a JPEG only the orientation in the EXIF data is changed, or EXIF data is added.</li>
+                    <li>PNG, BMP, TIFF, GIF and WebP files are written again with rotated pixels. Their size can change, and so can other data in the file, e.g. its metadata or compression settings.</li>
+                </ul>
+                <p>A file can use features of its format that the app doesn't handle well, and an error could damage it. <strong>Try rotating copies of a few of your photos first</strong> and check them in the programs you use, before you rotate photos you have no other copy of.</p>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="rotateRiskAccepted" @bind="_dontAskAgain" data-prevent-keydown>
+                    <label class="form-check-label" for="rotateRiskAccepted">I understand the risk, don't ask again in this session</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" @onclick="() => OnConfirm.InvokeAsync(_dontAskAgain)" data-prevent-keydown>Rotate</button>
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal" data-prevent-keydown>Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+@code {
+    [Parameter] public EventCallback<bool> OnConfirm { get; set; }
+    private bool _dontAskAgain;
+
+    public void Reset()
+    {
+        _dontAskAgain = false;
+        StateHasChanged();
+    }
+}

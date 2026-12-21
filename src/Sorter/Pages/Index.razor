@@ -23,8 +23,9 @@
                 </div>
             </div>
             <div class="row mb-3">
-                <ButtonInDiv DivCssClass="col d-grid" ButtonCssClass="btn btn-primary" ButtonName="Init session" ButtonOnClickTask="InitSession" />
+                <ButtonInDiv DivCssClass="col-6 d-grid" ButtonCssClass="btn btn-primary" ButtonName="Init session" ButtonOnClickTask="InitSession" />
                 <ButtonInDiv DivCssClass="col d-grid" ButtonCssClass="btn btn-outline-secondary" ButtonName="Configuration" ButtonOnClickTask="ConfigModalOnOpen" CustomButtonParameter="_dictConfigDialog" />
+                <ButtonInDiv DivCssClass="col d-grid" ButtonCssClass="btn btn-outline-secondary" ButtonName="Shut down" ButtonOnClickTask="ShutdownApp" />
             </div>
         </div>
         break;
@@ -43,10 +44,16 @@
             </div>
         </div>
         break;
+    case Status.ShutDown:
+        <div class="vh-100 py-3">
+            <h1 id="h1">sorter app</h1>
+            <p>The app has been shut down, you can close this tab.</p>
+        </div>
+        break;
     case Status.Initialized:
         <div class="row vh-100 py-3">
             @* Column with all buttons *@
-            <div class="@(_showSideFiles ? "col-sm-2" : "col-sm-3") overflow-auto text-break" style="max-height: 97vh; transition: all 0.3s ease;" id="controlColumn">
+            <div class="@(_showSideFiles ? "col-sm-2" : "col-sm-3") overflow-auto text-break d-flex flex-column" style="max-height: 97vh; transition: all 0.3s ease;" id="controlColumn">
                 @*name*@
                 <div class="row mb-3" style="min-height: 100px;">
                     <p>
@@ -55,8 +62,8 @@
                             @switch (_fileNameInputStatus)
                             {
                                 case FileNameInputStatus.Closed:
-                                    @_currentFile.OnlyPath
-                                    <strong>@_currentFile.NameWithExtension</strong>
+                                    @* separate boxes, so a long file name moves to the next line whole instead of breaking the folder path at a space *@
+                                    <span class="d-inline-block">@_currentFile.OnlyPath</span><strong class="d-inline-block">@_currentFile.NameWithExtension</strong>
                                     @if (_password!.Equals(string.Empty) || _password.Equals(_unlockBoxPassword) || _allowRename)
                                     {
                                         <button class="btn btn-info btn-circle btn-circle-xs ms-1" @onclick=@FileNameInputOpen aria-label="Rename file"><i class="bi bi-pencil" aria-hidden="true"></i></button>
@@ -70,11 +77,11 @@
                                         @if (_password!.Equals(string.Empty) || _password.Equals(_unlockBoxPassword) || _allowRename)
                                         {
                                             <div class="col-6">
-                                                <input @ref="_fileNameInput" data-prevent-keydown aria-label="New file name" class="form-control @(_isNewFileNameCorrect ? "" : "is-invalid")" type="text" id="fileName" name="fileName" @bind="_newFileName" @bind:event="oninput" @onkeyup="StateHasChanged" @onkeydown="SaveFileNameKeyDown">
+                                                <input @ref="_fileNameInput" data-prevent-keydown aria-label="New file name" class="form-control @(IsNewFileNameCorrect ? "" : "is-invalid")" type="text" id="fileName" name="fileName" @bind="_newFileName" @bind:event="oninput" @onkeydown="SaveFileNameKeyDown">
                                                 <div class="invalid-feedback">Illegal name of file.</div>
                                             </div>
                                             <div class="col-6 d-flex align-items-center">
-                                                <button class="btn btn-success btn-circle btn-circle-xs m-1" @onclick=@SaveFileName @attributes=@_dictNewFileName aria-label="Save new name"><i class="bi bi-check" aria-hidden="true"></i></button>
+                                                <button class="btn btn-success btn-circle btn-circle-xs m-1" @onclick=@SaveFileName disabled="@(!CanSaveFileName)" aria-label="Save new name"><i class="bi bi-check" aria-hidden="true"></i></button>
                                                 <button class="btn btn-danger btn-circle btn-circle-xs m-1" @onclick=@FileNameInputClose aria-label="Cancel renaming"><i class="bi bi-ban" aria-hidden="true"></i></button>
                                             </div>
                                         }
@@ -85,21 +92,6 @@
                                     </div>
 
                                     @* @if (_password.Equals(string.Empty) || _password.Equals(_unlockBoxPassword) || _allowRename) {  } *@
-                                    @if (null != _currentFile && (string.IsNullOrWhiteSpace(_newFileName) || _currentFile.Name.Equals(_newFileName)))
-                                    {
-                                        _dictNewFileName = new Dictionary<string, object> { { "disabled", "" } };
-                                        _isNewFileNameCorrect = true;
-                                    }
-                                    else if (!FileOperations.IsValidFileName(_newFileName))
-                                    {
-                                        _dictNewFileName = new Dictionary<string, object> { { "disabled", "" } };
-                                        _isNewFileNameCorrect = false;
-                                    }
-                                    else
-                                    {
-                                        _dictNewFileName = null!;
-                                        _isNewFileNameCorrect = true;
-                                    }
                                     break;
                             }
                         }
@@ -148,6 +140,23 @@
                     </div>
                 </div>
 
+                @* hidden instead of left out for other files, so the folder buttons below never move;
+                   a disabled button gets no mouse events, the reason is shown by the row under it *@
+                <div class="row mb-3 @(_currentFile?.FileType == File.FileTypeEnum.Photo ? "" : "invisible")" title="@_rotationBlockReason">
+                    <div class="col d-grid">
+                        <button class="btn btn-outline-secondary" @onclick="() => RequestRotation(false)" disabled="@(_rotationBlockReason != null || _isRotating)"
+                                title="@(_rotationBlockReason == null ? "Rotate 90° counterclockwise" : null)" aria-label="Rotate 90° counterclockwise">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="col d-grid">
+                        <button class="btn btn-outline-secondary" @onclick="() => RequestRotation(true)" disabled="@(_rotationBlockReason != null || _isRotating)"
+                                title="@(_rotationBlockReason == null ? "Rotate 90° clockwise" : null)" aria-label="Rotate 90° clockwise">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
                 @*folders*@
                 <div class="row mb-3">
                     @for (int i = 0; i < _folders!.Length; i++)
@@ -156,6 +165,39 @@
                         <ButtonInDiv DivCssClass="col d-grid my-1 px-1" ButtonCssClass="btn btn-primary overflow-hidden" ButtonName="@_folders[k].DisplayName" ButtonOnClickTask="async () => await MoveFile(_folders[k].Path)" Title="@_folders[k].Path" />
                     }
                 </div>
+
+                @*details, pinned to the bottom, so they never move the folder buttons*@
+                @if (_mediaInfo != null)
+                {
+                    <div class="mt-auto small text-body-secondary" id="mediaInfo" aria-label="File details">
+                        <div>@_mediaInfo.Summary</div>
+                        @if (_mediaInfo.Taken is DateTime taken)
+                        {
+                            <div>Taken @MediaInfo.FormatDate(taken)</div>
+                        }
+                        <div>Modified @MediaInfo.FormatDate(_mediaInfo.Modified)</div>
+                        @if (_mediaInfo.Camera != null)
+                        {
+                            <div>@_mediaInfo.Camera</div>
+                        }
+                        @if (_mediaInfo.Lens != null)
+                        {
+                            <div>@_mediaInfo.Lens</div>
+                        }
+                        @if (_mediaInfo.Exposure != null)
+                        {
+                            <div>@_mediaInfo.Exposure</div>
+                        }
+                        @if (_mediaInfo.MapUrl != null)
+                        {
+                            <div>
+                                <a href="@_mediaInfo.MapUrl" target="_blank" rel="noopener noreferrer" class="link-secondary" title="Show on OpenStreetMap" data-prevent-keydown>
+                                    <i class="bi bi-geo-alt" aria-hidden="true"></i> @_mediaInfo.LocationText
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
             @* Column with media*@
             <div class="@(_showSideFiles ? "col-sm-8" : "col-sm-9")" style="max-height: 97vh; align-items: center; display: flex; transition: all 0.3s ease;" tabindex="-1" id="mediaDiv">
@@ -174,7 +216,8 @@
                              style="max-height: 97vh;" />
                         <PhotoDialog Photo="@_currentFile" OnNext="@Next" OnBack="@Back" @ref="_photoDialog"
                                      IsPrevPhoto="@(_previousFile?.FileType==File.FileTypeEnum.Photo)"
-                                     IsNextPhoto="@(_nextFile?.FileType==File.FileTypeEnum.Photo)" />
+                                     IsNextPhoto="@(_nextFile?.FileType==File.FileTypeEnum.Photo)"
+                                     IsPreviewPanelOpen="@_showSideFiles" />
                         break;
                     case File.FileTypeEnum.Audio:
                         <audio class="mx-auto w-75" style="max-height: 95vh;" controls autoplay id="audioTagId" aria-label="@_currentFile?.NameWithExtension">
@@ -211,13 +254,13 @@
                         {
                             <p class="my-0 py-0 text-end lh-1">Previous file is not a photo</p>
                         }
-                        <p class="my-0 py-0 text-end lh-1">Previous file: @_previousFile.NameWithExtension<br />(in @Uri.UnescapeDataString(_previousFile.Path))</p>
+                        <p class="my-0 py-0 text-end lh-1">Previous file: @_previousFile.NameWithExtension<br />(in @GetLocation(_previousFile))</p>
                     }
                 </div>
                 @if (null != _nextFile)
                 {
                     <div class="row justify-content-end">
-                        <p class="my-0 py-0 text-end lh-1">Next file: @_nextFile.NameWithExtension<br />(in @Uri.UnescapeDataString(_nextFile.Path))</p>
+                        <p class="my-0 py-0 text-end lh-1">Next file: @_nextFile.NameWithExtension<br />(in @GetLocation(_nextFile))</p>
                         @if (_nextFile?.FileType == File.FileTypeEnum.Photo)
                         {
                             <img src="@_nextFile.DisplayPath" alt="Next file: @_nextFile.NameWithExtension" class="img-fluid" style="cursor: pointer;" @onclick="@Next" />
@@ -237,6 +280,7 @@
 {
     <FolderDialog ExistingFolders="@_folders?.Select(f => f.Name).ToArray()" OnSaveTask="@FolderModalClose" @ref=_folderDialog />
     <KeyBindsDialog OnChange="@KeyBindsModalClose" ExistingFolders="_folders" @ref=_keyBindsDialog />
+    <RotateWarningDialog OnConfirm="@RotateWarningConfirmed" @ref=_rotateWarningDialog />
 #pragma warning disable CS0162
     if (SHOW_DEBUG_INFO)
     {
@@ -269,6 +313,7 @@
     private const string s_storageMyMediaFurthestIndex = "_MyMediaFurthestIndex";
     // not prefixed, the session stays the same when the files are scanned again
     private const string s_storageSessionId = "SessionId";
+    private const string s_storageRotationRiskAccepted = "RotationRiskAccepted";
     private string _sessionId = Guid.NewGuid().ToString("N");
     private OtherSessions _otherSessions;
     private FileProgress _progress;
@@ -290,11 +335,21 @@
     private File? _previousFile;
     private File? _nextFile;
     private bool _isChangingFile = false;
+    private bool _isRotating;
+    // read from the session storage at the first rotation
+    private bool? _isRotationRiskAccepted;
+    private (string Path, bool Clockwise)? _pendingRotation;
+    private File? _detailsCheckedFile;
+    private MediaInfo? _mediaInfo;
+    private string? _rotationBlockReason;
     private Folder[]? _folders;
     private string _unlockBoxPassword = string.Empty;
     private string? _password;
-    private bool _isNewFileNameCorrect = true;
     private string _newFileName = string.Empty;
+    private bool _isStopping;
+    // computed from the name on every render, so the field and the save button match it however it was entered (e.g. pasted with the mouse)
+    private bool IsNewFileNameCorrect => string.IsNullOrWhiteSpace(_newFileName) || _currentFile?.Name == _newFileName || FileOperations.IsValidFileName(_newFileName);
+    private bool CanSaveFileName => _currentFile != null && !string.IsNullOrWhiteSpace(_newFileName) && _currentFile.Name != _newFileName && FileOperations.IsValidFileName(_newFileName);
     private bool _allowRename;
     private bool _showSideFiles = false;
     private Status _status = Status.OnConstructor;
@@ -302,6 +357,7 @@
     private FolderDialog _folderDialog = new FolderDialog();
     private ConfigDialog _configDialog = new ConfigDialog();
     private KeyBindsDialog _keyBindsDialog = new KeyBindsDialog();
+    private RotateWarningDialog _rotateWarningDialog = new RotateWarningDialog();
     private PhotoDialog _photoDialog = new PhotoDialog();
     private ElementReference _fileNameInput;
     private string? _textPreviewPath;
@@ -310,12 +366,13 @@
     private Dictionary<string, object> _dictFolderDialog = new Dictionary<string, object> { { "data-bs-toggle", "modal" }, { "data-bs-target", "#folderModal" } };
     private Dictionary<string, object> _dictConfigDialog = new Dictionary<string, object> { { "data-bs-toggle", "modal" }, { "data-bs-target", "#configModal" } };
     private Dictionary<string, object> _dictKeyBindsDialog = new Dictionary<string, object> { { "data-bs-toggle", "modal" }, { "data-bs-target", "#keyBindsModal" } };
-    private Dictionary<string, object> _dictNewFileName = new Dictionary<string, object> { { "disabled", "" } };
     //private Dictionary<string, object> _dictPreventKeydown = new Dictionary<string, object> { { "data-prevent-keydown", "" } }; //add CustomButtonParameter=_dictPreventKeydown to buttonindiv to prevent key down event, not sure if useful so commented out
 
     public enum Status
     {
         OnConstructor, BeforeInit, Initialized, Empty,
+        // not saved in the session storage, a page opened after the app starts again begins as usual
+        ShutDown,
     }
     public enum FileNameInputStatus
     {
@@ -323,6 +380,12 @@
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // after the render, so the message is on the page before the connection to it is closed
+        if (_status == Status.ShutDown)
+        {
+            await StopAppAsync();
+            return;
+        }
         if (firstRender)
         {
             // before the status is read, so no file is taken under a temporary id
@@ -331,13 +394,13 @@
             FileService.Sessions.Attach(_sessionId);
             RefreshSessionInfo();
             _storagePrefix = await FileService.GetStoragePrefix();
-            await _PSSReadStatus();
-            switch (_status)
+            // _status is set only once its data is loaded: a change in another session renders the page
+            // during the awaits below, and the session view without folders and password threw then
+            switch (await _PSSReadStatus())
             {
                 case Status.OnConstructor:
-                    _status = Status.BeforeInit;
-                    break;
                 case Status.BeforeInit:
+                    _status = Status.BeforeInit;
                     break;
                 case Status.Initialized:
                     await _PSSReadMyMediaIndexes();
@@ -354,16 +417,92 @@
                     }
                     if (_myMediaCurrentIndex + 1 < _myMediaIndexes!.Count)
                         _nextFile = await GetFileFromFileService(_myMediaIndexes![_myMediaCurrentIndex + 1].Item1, _myMediaIndexes![_myMediaCurrentIndex + 1].Item2);
+                    // a failed fetch resets the session, which clears the current file
+                    if (_currentFile != null) _status = Status.Initialized;
                     break;
                 case Status.Empty:
                     await _PSSReadMyMediaIndexes();
                     await _PSSReadMyMediaCurrentIndex();
+                    _status = Status.Empty;
                     break;
             }
             var dotNetReference = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("registerDNF", dotNetReference);
         }
         if (firstRender) StateHasChanged();
+        await RefreshFileDetails();
+    }
+    // read after rendering, both need the file: GIF and WebP files are read for the rotation, all for the details
+    private async Task RefreshFileDetails()
+    {
+        var file = _currentFile;
+        if (ReferenceEquals(file, _detailsCheckedFile)) return;
+        _detailsCheckedFile = file;
+        if (file == null) return;
+        string? reason = null;
+        MediaInfo? info = null;
+        try
+        {
+            (reason, info) = await Task.Run(() => (
+                file.FileType == File.FileTypeEnum.Photo ? FileService.GetRotationBlockReason(file) : null,
+                FileService.GetMediaInfo(file)));
+        }
+        // e.g. the file was moved by another session meanwhile, the page mustn't break for missing details
+        catch (Exception) { }
+        if (!ReferenceEquals(file, _currentFile)) return;
+        _rotationBlockReason = reason;
+        _mediaInfo = info;
+        StateHasChanged();
+    }
+    private async Task RequestRotation(bool clockwise)
+    {
+        if (_currentFile == null || _isChangingFile) return;
+        _isRotationRiskAccepted ??= (await ProtectedSessionStore.GetAsync<bool>(s_storageRotationRiskAccepted)).Value;
+        if (_isRotationRiskAccepted == true)
+        {
+            await RotateCurrentFile(clockwise);
+            return;
+        }
+        _pendingRotation = (_currentFile.PhysicalPath, clockwise);
+        _rotateWarningDialog.Reset();
+        await JS.InvokeVoidAsync("openModal", "rotateWarningModal");
+    }
+    private async Task RotateWarningConfirmed(bool dontAskAgain)
+    {
+        await JS.InvokeVoidAsync("closeModal", "rotateWarningModal");
+        if (dontAskAgain)
+        {
+            _isRotationRiskAccepted = true;
+            await ProtectedSessionStore.SetAsync(s_storageRotationRiskAccepted, true);
+        }
+        var pending = _pendingRotation;
+        _pendingRotation = null;
+        // another session may have taken the file meanwhile, the confirmation was for that one
+        if (pending != null && _currentFile?.PhysicalPath == pending.Value.Path) await RotateCurrentFile(pending.Value.Clockwise);
+    }
+    private async Task RotateCurrentFile(bool clockwise)
+    {
+        if (_currentFile == null || _isChangingFile) return;
+        _isChangingFile = _isRotating = true;
+        try
+        {
+            await FileService.RotateFile(_currentFile, clockwise);
+            // fetched again for the new thumbnail and the URL that bypasses the browser cache
+            _currentFile = await GetFileFromFileService(_currentFile.FIndex!.Value, _currentFile.Name);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            toastService.ShowError($"Can't rotate the file: {e.Message}");
+        }
+        catch (Exception)
+        {
+            toastService.ShowError("Can't rotate the file, check logs in console");
+        }
+        finally
+        {
+            _isChangingFile = _isRotating = false;
+        }
+        StateHasChanged();
     }
     private void OnSessionsChanged()
     {
@@ -387,6 +526,8 @@
         _disposed = true;
         FileService.Sessions.Changed -= OnSessionsChanged;
         FileService.Sessions.Detach(_sessionId);
+        // the page closed its circuit after Shut down; stopping runs its callbacks right away, off the circuit that is being disposed
+        if (_isStopping) _ = Task.Run(AppLifetime.StopApplication);
     }
     private async Task LoadSession()
     {
@@ -549,10 +690,23 @@
         _ = ReloadPlayerIfVideoOrAudio();
         StateHasChanged();
     }
-    private async Task ShutdownApp()
+    private void ShutdownApp() => _status = Status.ShutDown;
+    private async Task StopAppAsync()
     {
-        await JS.InvokeVoidAsync("close");
-        AppLifetime.StopApplication();
+        if (_isStopping) return;
+        _isStopping = true;
+        try
+        {
+            await JS.InvokeVoidAsync("shutDownPage", TimeSpan.FromSeconds(2));
+        }
+        catch (Exception e) when (e is JSDisconnectedException or JSException or TaskCanceledException or ObjectDisposedException)
+        {
+            AppLifetime.StopApplication();
+            return;
+        }
+        // the app stops once the page has closed its circuit (Dispose): closing it while the app was already stopping took 5 s;
+        // a page that never closes it mustn't keep the app running
+        _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ => AppLifetime.StopApplication(), TaskScheduler.Default);
     }
 
     [JSInvokable]
@@ -774,7 +928,7 @@
         if (e.Key == "Enter")
         {
             // Enter mustn't bypass the disabled save button
-            if (!_isNewFileNameCorrect) return;
+            if (!IsNewFileNameCorrect) return;
             await SaveFileName();
             StateHasChanged();
             await JS.InvokeVoidAsync("setFocusOnElement", "mediaDiv");
@@ -804,15 +958,27 @@
         }
         return _textPreview;
     }
+    private static string GetLocation(File file)
+    {
+        // cut before unescaping, escaped segments contain no separators
+        int end = file.Path.LastIndexOfAny(['/', System.IO.Path.DirectorySeparatorChar]) + 1;
+        return Uri.UnescapeDataString(file.Path[..end]);
+    }
     private async Task MoveFile(string destiny)
     {
         if (_currentFile == null || _isChangingFile) return;
+        if (FileService.IsInDirectory(_currentFile, destiny))
+        {
+            await Next();
+            return;
+        }
         if (!await FileService.IsDestinationAvailable(_currentFile, destiny))
         {
             toastService.ShowWarning("Can't move file; a file with that name already exists in destination.");
             return;
         }
         var oldFile = _currentFile;
+        if (oldFile.FileType is File.FileTypeEnum.Video or File.FileTypeEnum.Audio) await JS.InvokeVoidAsync("releaseMedia");
         await Next();
         await Task.Delay(MOVE_FILE_TIME_DELAY);
         try
@@ -870,9 +1036,9 @@
         var furthest = await ProtectedSessionStore.GetAsync<int>(_storagePrefix + s_storageMyMediaFurthestIndex);
         _myFurthestIndex = furthest.Success ? Math.Max(furthest.Value, _myMediaCurrentIndex) : _myMediaCurrentIndex;
     }
-    private async Task _PSSReadStatus()
+    private async Task<Status> _PSSReadStatus()
     {
-        _status = (await ProtectedSessionStore.GetAsync<Status>(_storagePrefix + s_storageStatus)).Value;
+        return (await ProtectedSessionStore.GetAsync<Status>(_storagePrefix + s_storageStatus)).Value;
     }
     private async Task _PSSWriteMyMediaIndexes()
     {

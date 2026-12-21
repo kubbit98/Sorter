@@ -18,12 +18,18 @@ public class FileScanner(ILogger<FileScanner> logger)
             {
                 return files;
             }
-            foreach (var fullPathToFile in Directory.GetFiles(sourceDirectory).OrderBy(f => f))
+            var candidates = Directory.GetFiles(sourceDirectory).OrderBy(f => f).Select(path => new FilterSubject(path));
+            // date conditions open every file, reading in parallel hides the disk latency
+            IEnumerable<FilterSubject> allowed = filter.ReadsFileDates ? candidates.AsParallel().AsOrdered().Where(filter.IsAllowed).ToList() : candidates.Where(filter.IsAllowed);
+            foreach (var candidate in allowed)
             {
-                if (!filter.IsAllowed(Path.GetFileName(fullPathToFile))) continue;
+                string fullPathToFile = candidate.FullPath;
                 // original case is kept, because the extension is used to rebuild the file name on move/rename
                 var extension = Path.GetExtension(fullPathToFile).Replace(".", "");
-                files.Add(new File(fullPathToFile, Path.GetFileNameWithoutExtension(fullPathToFile), extension));
+                var file = new File(fullPathToFile, Path.GetFileNameWithoutExtension(fullPathToFile), extension);
+                // the date taken order uses it then instead of opening the file again
+                if (candidate.IsDateTakenRead) file.SetCaptureDate(candidate.DateTaken);
+                files.Add(file);
             }
             foreach (var subdirectory in Directory.GetDirectories(sourceDirectory).OrderBy(f => f))
             {

@@ -70,7 +70,8 @@ namespace Sorter.Data
             {
                 if (_physicalFileProvider != null)
                 {
-                    return _physicalFileProvider.GetFileInfo(subpath);
+                    var file = _physicalFileProvider.GetFileInfo(subpath);
+                    return file.Exists && !file.IsDirectory ? new SharedFileInfo(file) : file;
                 }
                 else
                 {
@@ -99,5 +100,22 @@ namespace Sorter.Data
         {
             _physicalFileProvider = new PhysicalFileProvider(newPath);
         }
+    }
+    /// <summary>
+    /// A file served without its physical path, so the static files middleware reads it from <see cref="CreateReadStream"/>.
+    /// Kestrel opens a physical path without FileShare.Delete, and on Windows a video the browser was still downloading,
+    /// even one that wasn't shown any more, couldn't be moved or renamed then.
+    /// </summary>
+    public sealed class SharedFileInfo(IFileInfo file) : IFileInfo
+    {
+        public bool Exists => file.Exists;
+        public long Length => file.Length;
+        public string? PhysicalPath => null;
+        public string Name => file.Name;
+        public DateTimeOffset LastModified => file.LastModified;
+        public bool IsDirectory => file.IsDirectory;
+        // unbuffered like PhysicalFileInfo, the middleware copies the stream with its own buffer
+        public Stream CreateReadStream() =>
+            SharedFile.OpenRead(file.PhysicalPath!, bufferSize: 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
     }
 }

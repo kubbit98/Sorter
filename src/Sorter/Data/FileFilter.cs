@@ -36,11 +36,15 @@ public class FileFilter
         }];
     }
 
-    /// <param name="fileName">File name with extension, without the directory.</param>
-    public bool IsAllowed(string fileName)
+    /// <summary>The file is opened by these conditions, which is much slower than checking its name.</summary>
+    public bool ReadsFileDates => _conditions.Any(condition => FilterCondition.IsDateField(condition.Field));
+
+    /// <param name="path">Path of the file; its name alone is enough when there are no date conditions.</param>
+    public bool IsAllowed(string path) => IsAllowed(new FilterSubject(path));
+
+    public bool IsAllowed(FilterSubject file)
     {
-        string extension = Path.GetExtension(fileName).TrimStart('.');
-        if (s_alwaysExcluded.Contains(extension, StringComparer.OrdinalIgnoreCase)) return false;
+        if (s_alwaysExcluded.Contains(file.Extension, StringComparer.OrdinalIgnoreCase)) return false;
         if (_conditions.Count == 0) return true;
 
         bool groupMet = true;
@@ -52,7 +56,7 @@ public class FileFilter
                 if (groupMet) return true;
                 groupMet = true;
             }
-            groupMet = groupMet && condition.IsMetBy(fileName, extension);
+            groupMet = groupMet && condition.IsMetBy(file);
         }
         return groupMet;
     }

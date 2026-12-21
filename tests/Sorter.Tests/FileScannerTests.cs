@@ -73,6 +73,61 @@ public class FileScannerTests : IDisposable
         Assert.Equal(["b.txt"], ScanNames(Dir("src"), filter: new FileFilter(FileFilter.FromExtensionLists(false, [], ["mp4"]))));
     }
 
+    [Fact]
+    public void DateFilter_IsApplied_AndKeepsTheOrder()
+    {
+        // read in parallel, many files make a lost order likely to show
+        var expected = new List<string>();
+        for (int i = 0; i < 200; i++)
+        {
+            string day = i % 2 == 0 ? "20260705" : "20250705";
+            string name = $"IMG_{day}_{i:D6}.txt";
+            _root.CreateFile($"src/{name}");
+            if (i % 2 == 0) expected.Add(name);
+        }
+        _root.CreateFile("src/sub/IMG_20260706_000000.txt");
+        _root.CreateFile("src/sub/IMG_20250706_000000.txt");
+        expected.Add("IMG_20260706_000000.txt");
+        var filter = new FileFilter([new FilterCondition { Field = FilterField.DateTaken, Operator = FilterOperator.From, Values = ["2026-01-01"] }]);
+
+        Assert.Equal(expected, ScanNames(Dir("src"), filter: filter));
+    }
+
+    [Fact]
+    public void DateTakenFilter_StoresTheDateForTheOrder()
+    {
+        _root.CreateFile("src/IMG_20260705_101112.txt");
+        var filter = new FileFilter([new FilterCondition { Field = FilterField.DateTaken, Operator = FilterOperator.From, Values = ["2026-01-01"] }]);
+
+        var file = Assert.Single(_scanner.ScanFiles(Dir("src"), [], filter));
+
+        Assert.True(file.IsCaptureDateRead);
+        Assert.Equal(new DateTime(2026, 7, 5, 10, 11, 12), file.CaptureDate);
+    }
+
+    [Fact]
+    public void FiltersWithoutDateTaken_DoNotStoreIt()
+    {
+        _root.CreateFile("src/IMG_20260705_101112.txt");
+        var modified = new FileFilter([new FilterCondition { Field = FilterField.Modified, Operator = FilterOperator.From, Values = ["2000-01-01"] }]);
+
+        Assert.False(Assert.Single(_scanner.ScanFiles(Dir("src"), [], FileFilter.AllowAll)).IsCaptureDateRead);
+        Assert.False(Assert.Single(_scanner.ScanFiles(Dir("src"), [], modified)).IsCaptureDateRead);
+    }
+
+    [Fact]
+    public void DateTaken_IsNotRead_WhenAnEarlierConditionOfTheGroupFails()
+    {
+        _root.CreateFile("src/IMG_20260705_101112.txt");
+        // the first group fails on the extension, the file is listed by the second one
+        var filter = new FileFilter([
+            new FilterCondition { Field = FilterField.Extension, Operator = FilterOperator.MatchesAny, Values = ["jpg"] },
+            new FilterCondition { Field = FilterField.DateTaken, Operator = FilterOperator.From, Values = ["2026-01-01"] },
+            new FilterCondition { Join = FilterJoin.Or, Field = FilterField.Extension, Operator = FilterOperator.MatchesAny, Values = ["txt"] }]);
+
+        Assert.False(Assert.Single(_scanner.ScanFiles(Dir("src"), [], filter)).IsCaptureDateRead);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

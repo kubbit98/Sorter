@@ -1,0 +1,3 @@
+{
+  "dotnet.unitTests.runSettingsPath": "tests/Sorter.UiTests/headed.runsettings"
+}

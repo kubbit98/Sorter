@@ -14,6 +14,8 @@ builder.WebHost.UseStaticWebAssets();
 // Add services to the container.
 builder.Services.AddOptions<ConfigOptions>().BindConfiguration(ConfigOptions.config);
 builder.Services.AddOptions<KeyBindsOptions>().BindConfiguration(KeyBindsOptions.config);
+// other open tabs reconnect while the app stops, the default 30 s would keep the app running that long after Shut down
+builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(3));
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 builder.Services.AddBlazoredToast();
@@ -21,6 +23,7 @@ builder.Services.AddBlazoredToast();
 builder.Services.AddSingleton<FileService>();
 builder.Services.AddSingleton<FileScanner>();
 builder.Services.AddSingleton<FileOperations>();
+builder.Services.AddSingleton<ImageRotator>();
 builder.Services.AddSingleton<ThumbnailScheduler>();
 builder.Services.AddSingleton<ConfigOptionsService>();
 builder.Services.AddSingleton(provider => new SourceDFP(builder.Configuration.GetSection(ConfigOptions.config).GetValue<string>("Source"), provider.GetRequiredService<ILogger<SourceDFP>>()));
@@ -86,13 +89,17 @@ string address = app.Configuration.GetSection("Kestrel").GetSection("Endpoints")
 try
 {
     await app.StartAsync();
-    try
+    // UI tests start the app with OpenBrowser=false, they drive their own browser
+    if (app.Configuration.GetValue("OpenBrowser", true))
     {
-        Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
-    }
-    catch (System.ComponentModel.Win32Exception)
-    {
-        //If someone doesn't have a default browser set, this exception may occur
+        try
+        {
+            Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            //If someone doesn't have a default browser set, this exception may occur
+        }
     }
 
     app.Logger.LogInformation("\nIf your browser does not open automatically, click on the link below (sometimes you have to hold down the ctrl key), or copy and paste it in your browser\n\n{address}\n\nTo shutdown the app, just hit ctrl+c or close the window", address);

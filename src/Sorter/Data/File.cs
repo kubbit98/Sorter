@@ -43,6 +43,8 @@ public class File : ICloneable
     public string Name { get; set; }
     public string Extension { get; set; }
     public int? FIndex { get; set; }
+    /// <summary>Increased whenever the content changes, so the browser doesn't show a cached copy.</summary>
+    public int ContentVersion { get; set; }
     public string OnlyPath
     {
         get
@@ -97,12 +99,17 @@ public class File : ICloneable
         }
     }
     public ThumbnailEnum IsThumbnailExist { get; set; }
+    /// <summary>The date taken, when the scan already read it (see <see cref="CaptureDateReader"/>); null if it couldn't be read.</summary>
+    public DateTime? CaptureDate { get; private set; }
+    public bool IsCaptureDateRead { get; private set; }
+    public void SetCaptureDate(DateTime? date) => (CaptureDate, IsCaptureDateRead) = (date, true);
     public object Clone()
     {
         File clone = new(PhysicalPath, Name, Extension, IsThumbnailExist)
         {
             ThumbnailPath = ThumbnailPath,
-            ConvertedPath = ConvertedPath
+            ConvertedPath = ConvertedPath,
+            ContentVersion = ContentVersion
         };
         return clone;
     }

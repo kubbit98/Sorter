@@ -161,6 +161,53 @@
                             <FilterConditionsEditor Rows="_filterRows" />
                         </div>
                     </div>
+                    //file order
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">File order:</label>
+                        <div class="col-sm-10">
+                            <FileOrderEditor Order="_fileOrder" />
+                        </div>
+                    </div>
+                    //advanced settings
+                    <div class="row mb-3">
+                        <div class="col-sm-10 offset-sm-2">
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @onclick="() => _advancedVisible = !_advancedVisible"
+                                    aria-expanded="@(_advancedVisible ? "true" : "false")" aria-controls="advancedSettings" data-prevent-keydown>
+                                <i class="bi @(_advancedVisible ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i> Advanced settings
+                            </button>
+                        </div>
+                    </div>
+                    @if (_advancedVisible)
+                    {
+                        <div id="advancedSettings" class="row mb-3">
+                            <label for="thumbnailMaxSize" class="col-sm-2 col-form-label">Thumbnail size:</label>
+                            <div class="col-sm-10">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <div class="input-group input-group-sm w-auto">
+                                        <input class="form-control" type="number" id="thumbnailMaxSize" style="width: 7em"
+                                               min="@ConfigOptions.MinThumbnailMaxSize" max="@ConfigOptions.MaxThumbnailMaxSize" step="50"
+                                               @bind="_thumbnailMaxSize" data-prevent-keydown />
+                                        <span class="input-group-text">px</span>
+                                    </div>
+                                    <span class="text-body-secondary small">longer side of the thumbnail, default @ConfigOptions.DefaultThumbnailMaxSize px</span>
+                                    @if (_thumbnailMaxSize != ConfigOptions.DefaultThumbnailMaxSize)
+                                    {
+                                        <button class="btn btn-outline-secondary btn-sm" @onclick="() => _thumbnailMaxSize = ConfigOptions.DefaultThumbnailMaxSize" data-prevent-keydown>
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Default size
+                                        </button>
+                                    }
+                                </div>
+                                <div class="alert alert-warning small py-2 mt-2 mb-0" role="note">
+                                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                                    <strong>Increasing this value lowers the performance of the app.</strong>
+                                    Larger thumbnails take longer to create, take more space in the temp folder and load slower,
+                                    which is most noticeable with several sessions at once or over the network.
+                                    It can be useful when judging RAW photos, where a small thumbnail isn't enough to tell whether the photo is sharp.
+                                    Photos smaller than this size are shown as they are.
+                                </div>
+                            </div>
+                        </div>
+                    }
                 }
                 else
                 {
@@ -193,9 +240,12 @@
     private List<string> _excludeDestinationList = new List<string>();
     private string _newExcludeDestination = String.Empty;
     private List<FilterConditionsEditor.Row> _filterRows = [];
+    private FileOrder _fileOrder = new();
     private string _unlockBoxPassword = String.Empty;
     private string _truePassword = String.Empty;
     private bool _allowRename = true;
+    private int _thumbnailMaxSize = ConfigOptions.DefaultThumbnailMaxSize;
+    private bool _advancedVisible;
 
     protected override async Task OnInitializedAsync()
     {
@@ -212,6 +262,12 @@
             _filterRows = configOptions.CurrentValue.GetFilterConditions().Select(FilterConditionsEditor.Row.From).ToList();
             _truePassword = configuration.GetValue<string>("Password") ?? string.Empty;
             _allowRename = configOptions.CurrentValue.AllowRename;
+            // a copy, so editing doesn't change the options shared by the whole app
+            var fileOrder = configOptions.CurrentValue.GetFileOrder();
+            _fileOrder = new FileOrder { SortBy = fileOrder.SortBy, Descending = fileOrder.Descending, GroupByFolder = fileOrder.GroupByFolder };
+            _thumbnailMaxSize = configOptions.CurrentValue.GetThumbnailMaxSize();
+            // a changed value stays visible, so it isn't forgotten behind the collapsed section
+            _advancedVisible = _thumbnailMaxSize != ConfigOptions.DefaultThumbnailMaxSize;
             if (string.IsNullOrEmpty(_source)) _source = Path.GetFullPath(".");
             if (string.IsNullOrEmpty(_destination)) _destination = Path.GetFullPath(".");
         });
@@ -234,6 +290,18 @@
             toastService.ShowError("Destination path is invalid");
             return;
         }
+        if (_filterRows.Any(row => !row.IsComplete))
+        {
+            _filterRows.ForEach(row => row.ShowMissing = true);
+            toastService.ShowError("Fix the dates in the file filter");
+            return;
+        }
+        if (_thumbnailMaxSize < ConfigOptions.MinThumbnailMaxSize || _thumbnailMaxSize > ConfigOptions.MaxThumbnailMaxSize)
+        {
+            _advancedVisible = true;
+            toastService.ShowError($"Thumbnail size must be between {ConfigOptions.MinThumbnailMaxSize} and {ConfigOptions.MaxThumbnailMaxSize} px");
+            return;
+        }
         // a new object: CurrentValue is shared by the whole app and must keep the old values if saving fails
         var config = new ConfigOptions
         {
@@ -242,7 +310,9 @@
             Destination = _destination,
             ExcludeDirsDestination = _excludeDestinationList.ToArray(),
             FilterConditions = _filterRows.Select(row => row.ToCondition()).ToArray(),
-            AllowRename = _allowRename
+            AllowRename = _allowRename,
+            FileOrder = _fileOrder,
+            ThumbnailMaxSize = _thumbnailMaxSize
         };
         try
         {

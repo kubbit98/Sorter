@@ -95,6 +95,24 @@ public class ThumbnailSchedulerTests
     }
 
     [Fact]
+    public void CreateThumbnail_UsesDefaultMaxSizeBeforeReset()
+    {
+        _scheduler.CreateThumbnail(Jpg());
+
+        Assert.Equal(ConfigOptions.DefaultThumbnailMaxSize, _generator.LastMaxSize);
+    }
+
+    [Fact]
+    public void Reset_SetsMaxSizeOfTheNextThumbnails()
+    {
+        _scheduler.Reset(2400);
+
+        _scheduler.CreateThumbnail(Jpg());
+
+        Assert.Equal(2400, _generator.LastMaxSize);
+    }
+
+    [Fact]
     public async Task Schedule_CompletesWhenThumbnailIsDone()
     {
         _generator.Result = new ThumbnailResult("/tmp-dir/abc.jpg", null);
