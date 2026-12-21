@@ -103,6 +103,21 @@ function loadZoom() {
         setTransform();
     }
 }
+// a player shown after another file type is a new element with the default volume
+var mediaVolume = { volume: 1, muted: false };
+try {
+    var storedVolume = JSON.parse(localStorage.getItem("mediaVolume"));
+    if (storedVolume && storedVolume.volume >= 0 && storedVolume.volume <= 1) mediaVolume = storedVolume;
+} catch (e) { }
+document.addEventListener("volumechange", function (event) {
+    mediaVolume = { volume: event.target.volume, muted: event.target.muted };
+    try { localStorage.setItem("mediaVolume", JSON.stringify(mediaVolume)); } catch (e) { }
+}, true);
+document.addEventListener("loadstart", function (event) {
+    if (!(event.target instanceof HTMLMediaElement)) return;
+    event.target.volume = mediaVolume.volume;
+    event.target.muted = !!mediaVolume.muted;
+}, true);
 function loadVideo() {
     var video = document.getElementById("videoTagId");
     if (null != video) {
